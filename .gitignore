@@ -1,0 +1,19 @@
+node_modules/
+/.expo/
+.env
+/.local-chromium/
+
+# Output files
+scraped.html
+*.log
+
+# Playwright cache and reports
+.cache/
+playwright-report/
+
+# Coverage
+coverage/
+
+# Editor/OS files
+.DS_Store
+Thumbs.db
