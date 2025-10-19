@@ -14,6 +14,7 @@ Usage
 
    npm install
 
+
 2. Run the scraper (manual)
 
 The script `src/rank.js` is intended to be run manually when you want to perform a scrape.
@@ -22,12 +23,12 @@ Basic example (PowerShell):
 
 ```powershell
 cd C:\WORKSPACE\scraper\crawl\webe
-node src/rank.js --url="https://example.com"
+node src/rank.js
 ```
 
 Options and environment variables:
 
-- `--url` or `TARGET_URL` (env): URL to scrape.
+- `TARGET_URL` (in .env): URL to scrape (required).
 - `HEADLESS` (env): `true` or `false` (default: true).
 - `PROXY` (env): proxy server (eg. `http://user:pass@host:port`).
 - `--retries` (CLI): number of attempts to try (default 3).
@@ -35,7 +36,7 @@ Options and environment variables:
 Examples with env vars:
 
 ```powershell
-$env:HEADLESS='false'; $env:PROXY='http://127.0.0.1:3128'; node src/rank.js --url='https://example.com' --retries=2
+$env:HEADLESS='false'; $env:PROXY='http://127.0.0.1:3128'; node src/rank.js --retries=2
 ```
 
 Environment variables (use .env):

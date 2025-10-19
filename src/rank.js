@@ -2,73 +2,68 @@
 const fs = require('fs');
 const path = require('path');
 const dotenv = require('dotenv');
-const argv = require('minimist')(process.argv.slice(2));
-
 dotenv.config();
-
 const { chromium } = require('playwright');
 const UserAgent = require('user-agents');
 
+// Helper to click element if exists
 async function clickIfExists(el) {
+    if (!el) return false;
     try {
-        if (!el) return false;
-        await el.scrollIntoViewIfNeeded?.();
-        await el.click({ timeout: 3000 });
+        await el.click();
         return true;
     } catch (e) {
         return false;
     }
 }
-
 async function acceptCookies(page) {
-    // Aggressive cookie acceptance: try many selectors, including inside iframes
-    const cookieSelectors = [
-        'button:has-text("accept")',
-        'button:has-text("agree")',
-        'button:has-text("i agree")',
-        'button:has-text("accept cookies")',
-        'button[aria-label*="accept"]',
-        'button[title*="cookie"]',
-        'button[class*="cookie"]',
-        'input[type="button"][value*="Accept"]',
-        'a:has-text("Accept")',
-        'a[role="button"][aria-label*="cookie"]'
-    ];
-
-    // Try top-level frame first
-    for (const sel of cookieSelectors) {
+    // Tick all cookiescript checkboxes and click Save & Close
+    const frames = [page, ...page.frames()];
+    for (const frame of frames) {
+        // Tick all checkboxes for cookiescript
+        let checkboxes = [];
         try {
-            const el = await page.$(sel);
-            if (await clickIfExists(el)) {
-                console.log('Clicked cookie button on main frame:', sel);
+            checkboxes = await frame.$$('input[data-cookiescript="checkbox-input"]');
+        } catch (e) {
+            checkboxes = [];
+        }
+        if (checkboxes && checkboxes.length) {
+            for (const cb of checkboxes) {
+                let checked = false;
+                if (typeof cb.isChecked === 'function') {
+                    try {
+                        checked = await cb.isChecked();
+                    } catch (e) { }
+                }
+                if (!checked) {
+                    if (typeof cb.check === 'function') {
+                        try { await cb.check(); } catch (e) { }
+                    }
+                    if (typeof cb.click === 'function') {
+                        try { await cb.click(); } catch (e) { }
+                    }
+                    console.log('Ticked cookiescript checkbox');
+                }
+            }
+        }
+        // Click Save & Close button
+        let saveBtn = null;
+        try {
+            saveBtn = await frame.$('#cookiescript_save');
+        } catch (e) {
+            saveBtn = null;
+        }
+        if (saveBtn) {
+            let clicked = false;
+            try {
+                clicked = await clickIfExists(saveBtn);
+            } catch (e) { }
+            if (clicked) {
+                console.log('Clicked Save & Close button');
                 await page.waitForTimeout(700);
             }
-        } catch (e) { }
-    }
-
-    // Try in all iframes
-    const frames = page.frames();
-    for (const frame of frames) {
-        for (const sel of cookieSelectors) {
-            try {
-                const el = await frame.$(sel);
-                if (await clickIfExists(el)) {
-                    console.log('Clicked cookie button in iframe:', sel);
-                    await page.waitForTimeout(700);
-                }
-            } catch (e) { }
         }
     }
-
-    // Generic close/accept buttons by common attributes
-    const attrSelectors = ['[data-testid*="cookie"]', '[data-test*="cookie"]', '[id*="cookie"]'];
-    for (const sel of attrSelectors) {
-        try {
-            const el = await page.$(sel);
-            if (await clickIfExists(el)) console.log('Clicked cookie attr selector:', sel);
-        } catch (e) { }
-    }
-
     return true;
 }
 
@@ -93,7 +88,8 @@ async function scrape(url, options = {}) {
     const headless = (process.env.HEADLESS || options.headless || 'true') === 'true';
     const proxy = process.env.PROXY || options.proxy;
 
-    const userAgent = new UserAgent();
+    // Use a realistic Chrome user agent
+    const userAgentString = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
     const launchOptions = {
         headless,
@@ -101,7 +97,9 @@ async function scrape(url, options = {}) {
             '--no-sandbox',
             '--disable-setuid-sandbox',
             '--disable-dev-shm-usage',
-            '--disable-blink-features=AutomationControlled'
+            '--disable-blink-features=AutomationControlled',
+            '--disable-infobars',
+            '--window-size=1280,800',
         ]
     };
 
@@ -112,10 +110,11 @@ async function scrape(url, options = {}) {
 
     const browser = await chromium.launch(launchOptions);
     const context = await browser.newContext({
-        userAgent: userAgent.toString(),
+        userAgent: userAgentString,
         viewport: { width: 1280, height: 800 },
         javaScriptEnabled: true,
         ignoreHTTPSErrors: true,
+        locale: 'en-US',
     });
 
     const page = await context.newPage();
@@ -146,9 +145,19 @@ async function scrape(url, options = {}) {
         window.chrome = window.chrome || { runtime: {} };
     });
 
-    // Set a realistic user agent and some headers
+    // Set a realistic user agent and modern browser headers
     await page.setExtraHTTPHeaders({
-        'accept-language': 'en-US,en;q=0.9'
+        'accept-language': 'en-US,en;q=0.9',
+        'sec-ch-ua': '"Chromium";v="120", "Not:A-Brand";v="99"',
+        'sec-ch-ua-mobile': '?0',
+        'sec-ch-ua-platform': '"Windows"',
+        'upgrade-insecure-requests': '1',
+        'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8',
+        'sec-fetch-site': 'none',
+        'sec-fetch-mode': 'navigate',
+        'sec-fetch-user': '?1',
+        'sec-fetch-dest': 'document',
+        'referer': url
     });
 
     page.on('dialog', async dialog => {
@@ -158,12 +167,17 @@ async function scrape(url, options = {}) {
         } catch (e) { }
     });
 
-    // Small human-like mouse movements to reduce fingerprinting
+    // Small human-like mouse movements and scrolls to reduce fingerprinting
     async function humanMove(page) {
         try {
             const box = { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 };
             await page.mouse.move(box.x, box.y, { steps: 10 });
             await page.waitForTimeout(200 + Math.random() * 300);
+            // Random scroll
+            await page.mouse.wheel(0, 100 + Math.random() * 200);
+            await page.waitForTimeout(200 + Math.random() * 300);
+            // Random click somewhere
+            await page.mouse.click(200 + Math.random() * 400, 200 + Math.random() * 200, { delay: 50 + Math.random() * 100 });
         } catch (e) { }
     }
 
@@ -220,14 +234,22 @@ async function scrape(url, options = {}) {
 }
 
 if (require.main === module) {
-    const url = argv.url || process.env.TARGET_URL;
+    const url = process.env.TARGET_URL;
     if (!url) {
-        console.error('Usage: node src/rank.js --url="https://example.com"');
+        console.error('Please set TARGET_URL in your .env file');
         process.exit(2);
     }
-
+    console.log('--- Web Scraper Started ---');
+    console.log('Target URL:', url);
     scrape(url).then(res => {
-        if (!res.success) process.exit(1);
+        if (res.success) {
+            console.log('--- Scraping finished successfully ---');
+            console.log('HTML saved to scraped.html');
+        } else {
+            console.error('--- Scraping failed ---');
+            if (res.error) console.error(res.error);
+            process.exit(1);
+        }
     });
 }
 
