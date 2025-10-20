@@ -309,12 +309,21 @@ async function scrape(url, options = {}) {
             const saveRanking = (process.env.SAVE_RANKING || 'true') === 'true';
             const saveWeek = (process.env.SAVE_WEEK || 'true') === 'true';
 
-            const dataToSave = {};
+            const dataPath = path.resolve(process.cwd(), 'daftar.json');
+            let existingData = {};
+            if (fs.existsSync(dataPath)) {
+                try {
+                    existingData = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+                } catch (e) {
+                    console.log('Failed to read existing daftar.json, starting fresh');
+                }
+            }
+
+            const dataToSave = { ...existingData };
             if (saveRanking && rankings.length > 0) dataToSave.ranking = rankings;
             if (saveWeek && weeks.length > 0) dataToSave.week = weeks;
 
             if (Object.keys(dataToSave).length > 0) {
-                const dataPath = path.resolve(process.cwd(), 'daftar.json');
                 fs.writeFileSync(dataPath, JSON.stringify(dataToSave, null, 2), 'utf8');
                 console.log('Saved data to', dataPath);
             }
