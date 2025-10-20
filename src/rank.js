@@ -233,7 +233,7 @@ async function scrape(url, options = {}) {
             await acceptCookies(page);
             await page.waitForTimeout(1000);
 
-            // Extract ranking types from dropdown by clicking the ranking select first
+            // Extract ranking types and select the second option
             let rankings = [];
             try {
                 // Find and click the ranking dropdown to open it
@@ -245,23 +245,30 @@ async function scrape(url, options = {}) {
                     await page.waitForTimeout(500 + Math.random() * 500);
 
                     // Extract all ranking options
-                    const rankingOptions = await page.$$('[role="option"] .v-list-item__title');
+                    const rankingOptions = await page.$$('[role="option"]');
                     for (const option of rankingOptions) {
-                        const text = await option.textContent();
-                        if (text && text.trim()) {
-                            rankings.push(text.trim());
+                        const titleElement = await option.$('.v-list-item__title');
+                        if (titleElement) {
+                            const text = await titleElement.textContent();
+                            if (text && text.trim()) {
+                                rankings.push(text.trim());
+                            }
                         }
                     }
                     console.log('Found ranking types:', rankings);
 
-                    // Close the dropdown by clicking outside or pressing escape
-                    await page.keyboard.press('Escape');
-                    await page.waitForTimeout(200 + Math.random() * 300);
+                    // Select the second option (index 1, which is "BWF World Tour Rankings")
+                    if (rankingOptions.length > 1) {
+                        await page.waitForTimeout(200 + Math.random() * 300);
+                        await rankingOptions[1].click();
+                        console.log('Selected second ranking option:', rankings[1]);
+                        await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
+                    }
                 } else {
                     console.log('Ranking select not found');
                 }
             } catch (e) {
-                console.log('Error extracting rankings:', e.message);
+                console.log('Error extracting/selecting rankings:', e.message);
             }
 
             // Save rankings to JSON file
