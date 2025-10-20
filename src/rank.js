@@ -112,12 +112,26 @@ async function scrape(url, options = {}) {
     }
 
     const browser = await chromium.launch(launchOptions);
+
+    // Load existing storage state if available
+    const storageStatePath = path.resolve(process.cwd(), 'storageState.json');
+    let storageState = {};
+    if (fs.existsSync(storageStatePath)) {
+        try {
+            storageState = JSON.parse(fs.readFileSync(storageStatePath, 'utf8'));
+            console.log('Loaded existing storage state');
+        } catch (e) {
+            console.log('Failed to load storage state, starting fresh');
+        }
+    }
+
     const context = await browser.newContext({
         userAgent: userAgentString,
         viewport: { width: 1280, height: 800 },
         javaScriptEnabled: true,
         ignoreHTTPSErrors: true,
         locale: 'en-US',
+        storageState: Object.keys(storageState).length > 0 ? storageState : undefined,
     });
 
     const page = await context.newPage();
@@ -210,6 +224,22 @@ async function scrape(url, options = {}) {
             await acceptCookies(page);
             await page.waitForTimeout(1000);
 
+            // Simulate selecting 100 per page
+            try {
+                const perPageSelector = 'select[name*="per_page"], select[id*="per_page"], select[class*="per_page"]';
+                const selectElement = await page.$(perPageSelector);
+                if (selectElement) {
+                    await page.waitForTimeout(300 + Math.random() * 400);
+                    await page.selectOption(perPageSelector, '100');
+                    console.log('Selected 100 per page');
+                    await page.waitForTimeout(500 + Math.random() * 500);
+                } else {
+                    console.log('Per page selector not found');
+                }
+            } catch (e) {
+                console.log('Error selecting per page:', e.message);
+            }
+
             // final wait for dynamic content
             await page.waitForTimeout(2000 + Math.random() * 2000);
 
@@ -219,6 +249,14 @@ async function scrape(url, options = {}) {
             const outPath = path.resolve(process.cwd(), 'scraped.html');
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
+
+            // Save storage state for future runs
+            try {
+                await context.storageState({ path: storageStatePath });
+                console.log('Saved storage state for future runs');
+            } catch (e) {
+                console.log('Failed to save storage state:', e.message);
+            }
 
             await browser.close();
             return { success: true, path: outPath };

@@ -7,6 +7,9 @@ node_modules/
 scraped.html
 *.log
 
+# Browser storage state
+storageState.json
+
 # Playwright cache and reports
 .cache/
 playwright-report/
