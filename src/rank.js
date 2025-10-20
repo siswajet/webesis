@@ -28,7 +28,8 @@ async function acceptCookies(page) {
             checkboxes = [];
         }
         if (checkboxes && checkboxes.length) {
-            for (const cb of checkboxes) {
+            for (let i = 0; i < checkboxes.length; i++) {
+                const cb = checkboxes[i];
                 let checked = false;
                 if (typeof cb.isChecked === 'function') {
                     try {
@@ -36,13 +37,23 @@ async function acceptCookies(page) {
                     } catch (e) { }
                 }
                 if (!checked) {
+                    // Try to get label text for identification
+                    let labelText = '';
+                    try {
+                        const label = await cb.$('xpath=ancestor::label[1]');
+                        if (label) {
+                            labelText = await label.textContent();
+                            labelText = labelText.trim();
+                        }
+                    } catch (e) { }
+
                     if (typeof cb.check === 'function') {
                         try { await cb.check(); } catch (e) { }
                     }
                     if (typeof cb.click === 'function') {
                         try { await cb.click(); } catch (e) { }
                     }
-                    console.log('Ticked cookiescript checkbox');
+                    console.log(`Ticked cookiescript checkbox ${i + 1}${labelText ? ` (${labelText})` : ''}`);
                     await page.waitForTimeout(100 + Math.random() * 150);
                 }
             }
@@ -229,9 +240,9 @@ async function scrape(url, options = {}) {
             await humanMove(page);
             await page.mouse.wheel ? page.mouse.wheel(0, 100) : page.evaluate(() => window.scrollBy(0, 100));
 
-            // Accept cookie dialogs if present (try multiple times)
+            // Accept cookie dialogs if present (only once)
             await acceptCookies(page);
-            await page.waitForTimeout(1000);
+            await page.waitForTimeout(500 + Math.random() * 500);
 
             // Extract ranking types and select the second option
             let rankings = [];
