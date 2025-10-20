@@ -43,8 +43,10 @@ async function acceptCookies(page) {
                         try { await cb.click(); } catch (e) { }
                     }
                     console.log('Ticked cookiescript checkbox');
+                    await page.waitForTimeout(100 + Math.random() * 150);
                 }
             }
+            await page.waitForTimeout(200 + Math.random() * 300);
         }
         // Click Save & Close button
         let saveBtn = null;
@@ -54,13 +56,14 @@ async function acceptCookies(page) {
             saveBtn = null;
         }
         if (saveBtn) {
+            await page.waitForTimeout(50 + Math.random() * 100);
             let clicked = false;
             try {
                 clicked = await clickIfExists(saveBtn);
             } catch (e) { }
             if (clicked) {
                 console.log('Clicked Save & Close button');
-                await page.waitForTimeout(700);
+                await page.waitForTimeout(300 + Math.random() * 400);
             }
         }
     }
@@ -172,7 +175,7 @@ async function scrape(url, options = {}) {
         try {
             const box = { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 };
             await page.mouse.move(box.x, box.y, { steps: 10 });
-            await page.waitForTimeout(200 + Math.random() * 300);
+            await page.waitForTimeout(150 + Math.random() * 200);
             // Random scroll
             await page.mouse.wheel(0, 100 + Math.random() * 200);
             await page.waitForTimeout(200 + Math.random() * 300);
