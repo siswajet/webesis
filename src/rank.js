@@ -271,11 +271,49 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting/selecting rankings:', e.message);
             }
 
-            // Save rankings to JSON file
-            if (rankings.length > 0) {
-                const rankingsPath = path.resolve(process.cwd(), 'daftar.json');
-                fs.writeFileSync(rankingsPath, JSON.stringify({ ranking: rankings }, null, 2), 'utf8');
-                console.log('Saved rankings to', rankingsPath);
+            // Extract week options from dropdown
+            let weeks = [];
+            try {
+                // Find and click the week dropdown to open it
+                const weekSelect = await page.$('.v-select__slot:has-text("Week"), .v-select__slot:has-text("2025")');
+                if (weekSelect) {
+                    await page.waitForTimeout(300 + Math.random() * 400);
+                    await weekSelect.click();
+                    console.log('Clicked week select dropdown');
+                    await page.waitForTimeout(500 + Math.random() * 500);
+
+                    // Extract all week options (filter out non-week options)
+                    const weekOptions = await page.$$('[role="option"]');
+                    for (const option of weekOptions) {
+                        const titleElement = await option.$('.v-list-item__title');
+                        if (titleElement) {
+                            const text = await titleElement.textContent();
+                            if (text && text.trim() && text.trim().startsWith('Week ')) {
+                                weeks.push(text.trim());
+                            }
+                        }
+                    }
+                    console.log('Found week options:', weeks);
+
+                    // Close the dropdown
+                    await page.keyboard.press('Escape');
+                    await page.waitForTimeout(200 + Math.random() * 300);
+                } else {
+                    console.log('Week select not found');
+                }
+            } catch (e) {
+                console.log('Error extracting weeks:', e.message);
+            }
+
+            // Save rankings and weeks to JSON file
+            const dataToSave = {};
+            if (rankings.length > 0) dataToSave.ranking = rankings;
+            if (weeks.length > 0) dataToSave.week = weeks;
+
+            if (Object.keys(dataToSave).length > 0) {
+                const dataPath = path.resolve(process.cwd(), 'daftar.json');
+                fs.writeFileSync(dataPath, JSON.stringify(dataToSave, null, 2), 'utf8');
+                console.log('Saved data to', dataPath);
             }
 
             // Simulate selecting 100 per page (Vuetify v-select with perpage class)
