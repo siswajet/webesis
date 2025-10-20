@@ -305,10 +305,13 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting weeks:', e.message);
             }
 
-            // Save rankings and weeks to JSON file
+            // Save rankings and weeks to JSON file based on environment settings
+            const saveRanking = (process.env.SAVE_RANKING || 'true') === 'true';
+            const saveWeek = (process.env.SAVE_WEEK || 'true') === 'true';
+
             const dataToSave = {};
-            if (rankings.length > 0) dataToSave.ranking = rankings;
-            if (weeks.length > 0) dataToSave.week = weeks;
+            if (saveRanking && rankings.length > 0) dataToSave.ranking = rankings;
+            if (saveWeek && weeks.length > 0) dataToSave.week = weeks;
 
             if (Object.keys(dataToSave).length > 0) {
                 const dataPath = path.resolve(process.cwd(), 'daftar.json');
