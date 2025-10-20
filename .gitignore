@@ -6,6 +6,7 @@ node_modules/
 # Output files
 scraped.html
 *.log
+daftar.json
 
 # Browser storage state
 storageState.json

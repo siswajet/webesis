@@ -233,6 +233,44 @@ async function scrape(url, options = {}) {
             await acceptCookies(page);
             await page.waitForTimeout(1000);
 
+            // Extract ranking types from dropdown by clicking the ranking select first
+            let rankings = [];
+            try {
+                // Find and click the ranking dropdown to open it
+                const rankingSelect = await page.$('.v-select__slot:has-text("BWF World Rankings"), .v-select__slot:has-text("Rankings")');
+                if (rankingSelect) {
+                    await page.waitForTimeout(300 + Math.random() * 400);
+                    await rankingSelect.click();
+                    console.log('Clicked ranking select dropdown');
+                    await page.waitForTimeout(500 + Math.random() * 500);
+
+                    // Extract all ranking options
+                    const rankingOptions = await page.$$('[role="option"] .v-list-item__title');
+                    for (const option of rankingOptions) {
+                        const text = await option.textContent();
+                        if (text && text.trim()) {
+                            rankings.push(text.trim());
+                        }
+                    }
+                    console.log('Found ranking types:', rankings);
+
+                    // Close the dropdown by clicking outside or pressing escape
+                    await page.keyboard.press('Escape');
+                    await page.waitForTimeout(200 + Math.random() * 300);
+                } else {
+                    console.log('Ranking select not found');
+                }
+            } catch (e) {
+                console.log('Error extracting rankings:', e.message);
+            }
+
+            // Save rankings to JSON file
+            if (rankings.length > 0) {
+                const rankingsPath = path.resolve(process.cwd(), 'daftar.json');
+                fs.writeFileSync(rankingsPath, JSON.stringify({ ranking: rankings }, null, 2), 'utf8');
+                console.log('Saved rankings to', rankingsPath);
+            }
+
             // Simulate selecting 100 per page (Vuetify v-select with perpage class)
             try {
                 // Find the perpage select element
