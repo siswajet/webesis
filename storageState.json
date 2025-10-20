@@ -11,18 +11,6 @@
       "sameSite": "Lax"
     },
     {
-      "name": "cf_clearance",
-      "value": "5BILeGljHzmb3zm8QPUzP46ABkNgn0qjWx3ZNYErVXk-1760944057-1.2.1.1-zmKCnPs4Z3fNhwaIDAokhOb6OwUbD4hA8XBRwrBVrYXU23Tlkvg.on.eufamY4vf620H5tMx9Y3cHsT.PPGiX4GZ5s83L6uVuXmtxxP5KuM9pNEjwTuAJqeB2b9Rx5SF8khd.7skui7YsSsMSojUf7nrXzsiPM1NFj7lp0Cnm.bRTrLvXvPhLvaqAPezD6NmwC5nSp1f05ozbQNB3zRwa92I2so3SE7_b7PHKK1E.J0",
-      "domain": ".bwfbadminton.com",
-      "path": "/",
-      "expires": 1792480057.122771,
-      "httpOnly": true,
-      "secure": true,
-      "sameSite": "None",
-      "partitionKey": "https://bwfbadminton.com",
-      "_crHasCrossSiteAncestor": false
-    },
-    {
       "name": "CookieScriptConsent",
       "value": "%7B%22googleconsentmap%22%3A%7B%22ad_storage%22%3A%22targeting%22%2C%22analytics_storage%22%3A%22targeting%22%2C%22ad_personalization%22%3A%22targeting%22%2C%22ad_user_data%22%3A%22targeting%22%2C%22functionality_storage%22%3A%22functionality%22%2C%22personalization_storage%22%3A%22ignore%22%2C%22security_storage%22%3A%22functionality%22%7D%2C%22bannershown%22%3A1%2C%22action%22%3A%22reject%22%2C%22consenttime%22%3A1759128891%2C%22categories%22%3A%5B%5D%7D",
       "domain": ".bwfbadminton.com",
@@ -31,6 +19,18 @@
       "httpOnly": false,
       "secure": true,
       "sameSite": "Lax"
+    },
+    {
+      "name": "cf_clearance",
+      "value": "p7Hh9Sra9BCY21BwcSmYAge7DIP1bmPbLVhNunweZhU-1760944810-1.2.1.1-mQ21n5fhdGdUehDNnxHuN5zzZ0A1qZWTVktLVLsDeoEAN432W22r5pMDLVObafIEghvyVreh.qNIAEk59EszHvojeR29sZ21syvFk6gZNSyUhsVDsgLk_3j5ArCS0.rdw3ARX.dXlBbL0qr1CFN5cfkWd_YZrOM8.lZp3QzXprHlq4YCxmxJgtUme.jObEjx204LqZMTEFCLX9cyuWWKg5ni1CPlDPtGt7_B77Lu82g",
+      "domain": ".bwfbadminton.com",
+      "path": "/",
+      "expires": 1792480810.032131,
+      "httpOnly": true,
+      "secure": true,
+      "sameSite": "None",
+      "partitionKey": "https://bwfbadminton.com",
+      "_crHasCrossSiteAncestor": false
     }
   ],
   "origins": []

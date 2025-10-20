@@ -92,7 +92,7 @@ async function scrape(url, options = {}) {
     const proxy = process.env.PROXY || options.proxy;
 
     // Use a realistic Chrome user agent
-    const userAgentString = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+    const userAgentString = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
     const launchOptions = {
         headless,
@@ -112,26 +112,12 @@ async function scrape(url, options = {}) {
     }
 
     const browser = await chromium.launch(launchOptions);
-
-    // Load existing storage state if available
-    const storageStatePath = path.resolve(process.cwd(), 'storageState.json');
-    let storageState = {};
-    if (fs.existsSync(storageStatePath)) {
-        try {
-            storageState = JSON.parse(fs.readFileSync(storageStatePath, 'utf8'));
-            console.log('Loaded existing storage state');
-        } catch (e) {
-            console.log('Failed to load storage state, starting fresh');
-        }
-    }
-
     const context = await browser.newContext({
         userAgent: userAgentString,
         viewport: { width: 1280, height: 800 },
         javaScriptEnabled: true,
         ignoreHTTPSErrors: true,
         locale: 'en-US',
-        storageState: Object.keys(storageState).length > 0 ? storageState : undefined,
     });
 
     const page = await context.newPage();
@@ -139,13 +125,15 @@ async function scrape(url, options = {}) {
     // Add stronger stealth-like initialization script
     await page.addInitScript(() => {
         // Remove webdriver flag
-        Object.defineProperty(navigator, 'webdriver', { get: () => false });
+        Object.defineProperty(navigator, 'webdriver', { get: () => undefined });
 
         // Fake plugins and languages
         try {
-            Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3] });
+            Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3, 4, 5] });
             Object.defineProperty(navigator, 'languages', { get: () => ['en-US', 'en'] });
             Object.defineProperty(navigator, 'platform', { get: () => 'Win32' });
+            Object.defineProperty(navigator, 'hardwareConcurrency', { get: () => 8 });
+            Object.defineProperty(navigator, 'deviceMemory', { get: () => 8 });
         } catch (e) { }
 
         // Permissions fallback
@@ -160,21 +148,31 @@ async function scrape(url, options = {}) {
 
         // Mock chrome runtime for sites checking it
         window.chrome = window.chrome || { runtime: {} };
+
+        // Override navigator properties to appear more human
+        Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 0 });
+        Object.defineProperty(navigator, 'vendor', { get: () => 'Google Inc.' });
+        Object.defineProperty(navigator, 'product', { get: () => 'Gecko' });
+        Object.defineProperty(navigator, 'productSub', { get: () => '20030107' });
+        Object.defineProperty(navigator, 'vendorSub', { get: () => '' });
+        Object.defineProperty(navigator, 'cookieEnabled', { get: () => true });
+        Object.defineProperty(navigator, 'onLine', { get: () => true });
     });
 
     // Set a realistic user agent and modern browser headers
     await page.setExtraHTTPHeaders({
         'accept-language': 'en-US,en;q=0.9',
-        'sec-ch-ua': '"Chromium";v="120", "Not:A-Brand";v="99"',
+        'sec-ch-ua': '"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"',
         'sec-ch-ua-mobile': '?0',
         'sec-ch-ua-platform': '"Windows"',
         'upgrade-insecure-requests': '1',
-        'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8',
+        'accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
         'sec-fetch-site': 'none',
         'sec-fetch-mode': 'navigate',
         'sec-fetch-user': '?1',
         'sec-fetch-dest': 'document',
-        'referer': url
+        'cache-control': 'max-age=0',
+        'sec-purpose': 'prefetch'
     });
 
     page.on('dialog', async dialog => {
@@ -209,9 +207,20 @@ async function scrape(url, options = {}) {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         try {
             console.log(`Attempt ${attempt} - goto`);
+            // Add random delay before navigation to appear more human
+            await page.waitForTimeout(1000 + Math.random() * 2000);
             const resp = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 45000 });
 
             if (resp) console.log('Response status:', resp.status());
+
+            // If 403, try with different approach
+            if (resp && resp.status() === 403) {
+                console.log('403 Forbidden detected, trying alternative approach...');
+                // Try reloading with different wait condition
+                await page.reload({ waitUntil: 'networkidle', timeout: 45000 });
+                const newResp = page.url().includes(url) ? { status: () => 200 } : null;
+                if (newResp) console.log('Reload successful');
+            }
 
             // Attempt Cloudflare bypass heuristics
             await bypassCloudflare(page);
@@ -224,17 +233,27 @@ async function scrape(url, options = {}) {
             await acceptCookies(page);
             await page.waitForTimeout(1000);
 
-            // Simulate selecting 100 per page
+            // Simulate selecting 100 per page (Vuetify v-select with perpage class)
             try {
-                const perPageSelector = 'select[name*="per_page"], select[id*="per_page"], select[class*="per_page"]';
-                const selectElement = await page.$(perPageSelector);
-                if (selectElement) {
+                // Find the perpage select element
+                const perPageSelect = await page.$('.select.perpage .v-select__slot');
+                if (perPageSelect) {
                     await page.waitForTimeout(300 + Math.random() * 400);
-                    await page.selectOption(perPageSelector, '100');
-                    console.log('Selected 100 per page');
-                    await page.waitForTimeout(500 + Math.random() * 500);
+                    await perPageSelect.click();
+                    console.log('Clicked per page select dropdown');
+                    await page.waitForTimeout(200 + Math.random() * 300);
+
+                    // Wait for the listbox to appear and click the 100 option
+                    const option100 = await page.$('[role="option"]:has-text("100")');
+                    if (option100) {
+                        await option100.click();
+                        console.log('Selected 100 per page');
+                        await page.waitForTimeout(500 + Math.random() * 500);
+                    } else {
+                        console.log('100 option not found in dropdown');
+                    }
                 } else {
-                    console.log('Per page selector not found');
+                    console.log('Per page select not found');
                 }
             } catch (e) {
                 console.log('Error selecting per page:', e.message);
@@ -249,14 +268,6 @@ async function scrape(url, options = {}) {
             const outPath = path.resolve(process.cwd(), 'scraped.html');
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
-
-            // Save storage state for future runs
-            try {
-                await context.storageState({ path: storageStatePath });
-                console.log('Saved storage state for future runs');
-            } catch (e) {
-                console.log('Failed to save storage state:', e.message);
-            }
 
             await browser.close();
             return { success: true, path: outPath };
