@@ -427,6 +427,50 @@ async function scrape(url, options = {}) {
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
 
+            // Extract datatable data
+            const tableData = await page.evaluate(() => {
+                const table = document.querySelector('#table_id');
+                if (!table) return null;
+
+                const headers = [];
+                const headerCells = table.querySelectorAll('thead tr th');
+                headerCells.forEach(cell => {
+                    headers.push(cell.textContent.trim());
+                });
+
+                const rows = [];
+                const bodyRows = table.querySelectorAll('tbody tr');
+                bodyRows.forEach(row => {
+                    const cells = row.querySelectorAll('td');
+                    const rowData = {};
+                    cells.forEach((cell, index) => {
+                        const header = headers[index] || `col_${index}`;
+                        if (header === 'NATION') {
+                            // Extract nation from img title attribute
+                            const img = cell.querySelector('img');
+                            rowData[header] = img ? img.getAttribute('title') || '' : '';
+                        } else {
+                            // Extract text content, removing any nested elements
+                            rowData[header] = cell.textContent.trim();
+                        }
+                    });
+                    rows.push(rowData);
+                });
+
+                return {
+                    headers,
+                    data: rows
+                };
+            });
+
+            if (tableData) {
+                const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
+                fs.writeFileSync(jsonPath, JSON.stringify(tableData, null, 2), 'utf8');
+                console.log('Saved ranking data to', jsonPath);
+            } else {
+                console.log('No table data found');
+            }
+
             await browser.close();
             return { success: true, path: outPath };
         } catch (err) {
