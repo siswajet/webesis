@@ -282,8 +282,9 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting/selecting rankings:', e.message);
             }
 
-            // Extract week options from dropdown
+            // Extract and select week options from dropdown
             let weeks = [];
+            const selectedWeek = process.env.WEEK;
             try {
                 // Find and click the week dropdown to open it
                 const weekSelect = await page.$('.v-select__slot:has-text("Week"), .v-select__slot:has-text("2025")');
@@ -306,14 +307,41 @@ async function scrape(url, options = {}) {
                     }
                     console.log('Found week options:', weeks);
 
-                    // Close the dropdown
-                    await page.keyboard.press('Escape');
-                    await page.waitForTimeout(200 + Math.random() * 300);
+                    // Select the week from .env if specified
+                    if (selectedWeek) {
+                        let selectedOption = null;
+                        for (const option of weekOptions) {
+                            const titleElement = await option.$('.v-list-item__title');
+                            if (titleElement) {
+                                const text = await titleElement.textContent();
+                                if (text && text.trim() === selectedWeek) {
+                                    selectedOption = option;
+                                    break;
+                                }
+                            }
+                        }
+                        if (selectedOption) {
+                            await page.waitForTimeout(200 + Math.random() * 300);
+                            await selectedOption.click();
+                            console.log('Selected week:', selectedWeek);
+                            await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
+                        } else {
+                            console.log(`Specified week "${selectedWeek}" not found in options. Available:`, weeks);
+                            // Close the dropdown
+                            await page.keyboard.press('Escape');
+                            await page.waitForTimeout(200 + Math.random() * 300);
+                        }
+                    } else {
+                        console.log('No WEEK specified in .env, skipping selection');
+                        // Close the dropdown
+                        await page.keyboard.press('Escape');
+                        await page.waitForTimeout(200 + Math.random() * 300);
+                    }
                 } else {
                     console.log('Week select not found');
                 }
             } catch (e) {
-                console.log('Error extracting weeks:', e.message);
+                console.log('Error extracting/selecting weeks:', e.message);
             }
 
             // Save rankings and weeks to JSON file based on environment settings
