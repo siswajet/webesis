@@ -244,6 +244,18 @@ async function scrape(url, options = {}) {
             await acceptCookies(page);
             await page.waitForTimeout(500 + Math.random() * 500);
 
+            // Extract disciplines from tabs
+            let disciplines = [];
+            try {
+                disciplines = await page.evaluate(() => {
+                    const tabs = document.querySelectorAll('ul.ranking-event-tabs li a span.ranking-tab-desktop');
+                    return Array.from(tabs).map(span => span.textContent.trim());
+                });
+                console.log('Found disciplines:', disciplines);
+            } catch (e) {
+                console.log('Error extracting disciplines:', e.message);
+            }
+
             // Extract and select ranking types from dropdown
             let rankings = [];
             const selectedRanking = process.env.RANKING;
@@ -368,9 +380,45 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting/selecting weeks:', e.message);
             }
 
-            // Save rankings and weeks to JSON file based on environment settings
+            // Click on the specified discipline tab from .env, or fall back to active
+            try {
+                const selectedDiscipline = process.env.DISCIPLINE;
+                let disciplineTab = null;
+                if (selectedDiscipline) {
+                    // Try to find the specified discipline tab
+                    disciplineTab = await page.$(`ul.ranking-event-tabs li a span.ranking-tab-desktop:has-text("${selectedDiscipline}")`);
+                    if (disciplineTab) {
+                        const link = await disciplineTab.$('xpath=ancestor::a');
+                        if (link) {
+                            await page.waitForTimeout(300 + Math.random() * 400);
+                            await link.click();
+                            console.log('Clicked discipline tab:', selectedDiscipline);
+                            await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for table to load
+                        }
+                    } else {
+                        console.log(`Specified discipline "${selectedDiscipline}" not found, falling back to active`);
+                    }
+                }
+                if (!disciplineTab) {
+                    // Fall back to active
+                    const activeDiscipline = await page.$('ul.ranking-event-tabs li.active a');
+                    if (activeDiscipline) {
+                        await page.waitForTimeout(300 + Math.random() * 400);
+                        await activeDiscipline.click();
+                        console.log('Clicked active discipline tab');
+                        await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for table to load
+                    } else {
+                        console.log('No active discipline tab found');
+                    }
+                }
+            } catch (e) {
+                console.log('Error clicking discipline tab:', e.message);
+            }
+
+            // Save rankings, weeks, and disciplines to JSON file based on environment settings
             const saveRanking = (process.env.SAVE_RANKING || 'true') === 'true';
             const saveWeek = (process.env.SAVE_WEEK || 'true') === 'true';
+            const saveDiscipline = (process.env.SAVE_DISCIPLINE || 'true') === 'true';
 
             const dataPath = path.resolve(process.cwd(), 'daftar.json');
             let existingData = {};
@@ -385,6 +433,7 @@ async function scrape(url, options = {}) {
             const dataToSave = { ...existingData };
             if (saveRanking && rankings.length > 0) dataToSave.ranking = rankings;
             if (saveWeek && weeks.length > 0) dataToSave.week = weeks;
+            if (saveDiscipline && disciplines.length > 0) dataToSave.discipline = disciplines;
 
             if (Object.keys(dataToSave).length > 0) {
                 fs.writeFileSync(dataPath, JSON.stringify(dataToSave, null, 2), 'utf8');
@@ -445,7 +494,39 @@ async function scrape(url, options = {}) {
                     const rowData = {};
                     cells.forEach((cell, index) => {
                         const header = headers[index] || `col_${index}`;
-                        if (header === 'NATION') {
+                        if (header === 'RANK') {
+                            // Special extraction for RANK column
+                            const rankWrapper = cell.querySelector('.col-rank-wrapper');
+                            if (rankWrapper) {
+                                const rankValue = rankWrapper.querySelector('.rank-value')?.textContent.trim() || '';
+                                const changeSpan = rankWrapper.querySelector('.ranking-change');
+                                let change = 0;
+                                let changeValue = 0;
+                                if (changeSpan) {
+                                    const style = changeSpan.getAttribute('style') || '';
+                                    if (style.includes('color: green')) {
+                                        change = 1;
+                                    } else if (style.includes('color: red')) {
+                                        change = -1;
+                                    } else {
+                                        change = 0;
+                                    }
+                                    const changeText = changeSpan.textContent.trim();
+                                    const match = changeText.match(/(\d+)/);
+                                    if (match) {
+                                        changeValue = parseInt(match[1], 10);
+                                    }
+                                }
+                                // Create flat string representation
+                                let rankString = rankValue;
+                                if (changeValue > 0) {
+                                    rankString += change === 1 ? ` (+${changeValue})` : ` (-${changeValue})`;
+                                }
+                                rowData[header] = rankString;
+                            } else {
+                                rowData[header] = cell.textContent.trim();
+                            }
+                        } else if (header === 'NATION') {
                             // Extract nation from img title attribute
                             const img = cell.querySelector('img');
                             rowData[header] = img ? img.getAttribute('title') || '' : '';
