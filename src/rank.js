@@ -17,65 +17,62 @@ async function clickIfExists(el) {
     }
 }
 async function acceptCookies(page) {
-    // Tick all cookiescript checkboxes and click Save & Close
-    const frames = [page, ...page.frames()];
-    for (const frame of frames) {
-        // Tick all checkboxes for cookiescript
-        let checkboxes = [];
-        try {
-            checkboxes = await frame.$$('input[data-cookiescript="checkbox-input"]');
-        } catch (e) {
-            checkboxes = [];
-        }
-        if (checkboxes && checkboxes.length) {
-            for (let i = 0; i < checkboxes.length; i++) {
-                const cb = checkboxes[i];
-                let checked = false;
-                if (typeof cb.isChecked === 'function') {
-                    try {
-                        checked = await cb.isChecked();
-                    } catch (e) { }
-                }
-                if (!checked) {
-                    // Try to get label text for identification
-                    let labelText = '';
-                    try {
-                        const label = await cb.$('xpath=ancestor::label[1]');
-                        if (label) {
-                            labelText = await label.textContent();
-                            labelText = labelText.trim();
-                        }
-                    } catch (e) { }
+    // Tick all cookiescript checkboxes and click Save & Close (only on main page to avoid duplicates)
+    // Tick all checkboxes for cookiescript
+    let checkboxes = [];
+    try {
+        checkboxes = await page.$$('input[data-cookiescript="checkbox-input"]');
+    } catch (e) {
+        checkboxes = [];
+    }
+    if (checkboxes && checkboxes.length) {
+        for (let i = 0; i < checkboxes.length; i++) {
+            const cb = checkboxes[i];
+            let checked = false;
+            if (typeof cb.isChecked === 'function') {
+                try {
+                    checked = await cb.isChecked();
+                } catch (e) { }
+            }
+            if (!checked) {
+                // Try to get label text for identification
+                let labelText = '';
+                try {
+                    const label = await cb.$('xpath=ancestor::label[1]');
+                    if (label) {
+                        labelText = await label.textContent();
+                        labelText = labelText.trim();
+                    }
+                } catch (e) { }
 
-                    if (typeof cb.check === 'function') {
-                        try { await cb.check(); } catch (e) { }
-                    }
-                    if (typeof cb.click === 'function') {
-                        try { await cb.click(); } catch (e) { }
-                    }
-                    console.log(`Ticked cookiescript checkbox ${i + 1}${labelText ? ` (${labelText})` : ''}`);
-                    await page.waitForTimeout(100 + Math.random() * 150);
+                if (typeof cb.check === 'function') {
+                    try { await cb.check(); } catch (e) { }
                 }
+                if (typeof cb.click === 'function') {
+                    try { await cb.click(); } catch (e) { }
+                }
+                console.log(`Ticked cookiescript checkbox ${i + 1}${labelText ? ` (${labelText})` : ''}`);
+                await page.waitForTimeout(100 + Math.random() * 150);
             }
-            await page.waitForTimeout(200 + Math.random() * 300);
         }
-        // Click Save & Close button
-        let saveBtn = null;
+        await page.waitForTimeout(200 + Math.random() * 300);
+    }
+    // Click Save & Close button
+    let saveBtn = null;
+    try {
+        saveBtn = await page.$('#cookiescript_save');
+    } catch (e) {
+        saveBtn = null;
+    }
+    if (saveBtn) {
+        await page.waitForTimeout(50 + Math.random() * 100);
+        let clicked = false;
         try {
-            saveBtn = await frame.$('#cookiescript_save');
-        } catch (e) {
-            saveBtn = null;
-        }
-        if (saveBtn) {
-            await page.waitForTimeout(50 + Math.random() * 100);
-            let clicked = false;
-            try {
-                clicked = await clickIfExists(saveBtn);
-            } catch (e) { }
-            if (clicked) {
-                console.log('Clicked Save & Close button');
-                await page.waitForTimeout(300 + Math.random() * 400);
-            }
+            clicked = await clickIfExists(saveBtn);
+        } catch (e) { }
+        if (clicked) {
+            console.log('Clicked Save & Close button');
+            await page.waitForTimeout(300 + Math.random() * 400);
         }
     }
     return true;
