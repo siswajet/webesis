@@ -244,8 +244,9 @@ async function scrape(url, options = {}) {
             await acceptCookies(page);
             await page.waitForTimeout(500 + Math.random() * 500);
 
-            // Extract ranking types and select the second option
+            // Extract and select ranking types from dropdown
             let rankings = [];
+            const selectedRanking = process.env.RANKING;
             try {
                 // Find and click the ranking dropdown to open it
                 const rankingSelect = await page.$('.v-select__slot:has-text("BWF World Rankings"), .v-select__slot:has-text("Rankings")');
@@ -268,12 +269,35 @@ async function scrape(url, options = {}) {
                     }
                     console.log('Found ranking types:', rankings);
 
-                    // Select the second option (index 1, which is "BWF World Tour Rankings")
-                    if (rankingOptions.length > 1) {
+                    // Select the ranking from .env if specified
+                    if (selectedRanking) {
+                        let selectedOption = null;
+                        for (const option of rankingOptions) {
+                            const titleElement = await option.$('.v-list-item__title');
+                            if (titleElement) {
+                                const text = await titleElement.textContent();
+                                if (text && text.trim() === selectedRanking) {
+                                    selectedOption = option;
+                                    break;
+                                }
+                            }
+                        }
+                        if (selectedOption) {
+                            await page.waitForTimeout(200 + Math.random() * 300);
+                            await selectedOption.click();
+                            console.log('Selected ranking:', selectedRanking);
+                            await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
+                        } else {
+                            console.log(`Specified ranking "${selectedRanking}" not found in options. Available:`, rankings);
+                            // Close the dropdown
+                            await page.keyboard.press('Escape');
+                            await page.waitForTimeout(200 + Math.random() * 300);
+                        }
+                    } else {
+                        console.log('No RANKING specified in .env, skipping selection');
+                        // Close the dropdown
+                        await page.keyboard.press('Escape');
                         await page.waitForTimeout(200 + Math.random() * 300);
-                        await rankingOptions[1].click();
-                        console.log('Selected second ranking option:', rankings[1]);
-                        await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
                     }
                 } else {
                     console.log('Ranking select not found');
