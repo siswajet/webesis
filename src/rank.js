@@ -552,34 +552,34 @@ async function scrape(url, options = {}) {
                                     const player1Span = playerSpans[0];
                                     const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
                                     const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
-                                    rowData.name1 = `${player1Name2} ${player1Name1}`.trim();
+                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
 
                                     // Player 2
                                     const player2Span = playerSpans[1];
                                     const player2Name2 = player2Span.querySelector('.name-2')?.textContent.trim() || '';
                                     const player2Name1 = player2Span.querySelector('.name-1')?.textContent.trim() || '';
-                                    rowData.name2 = `${player2Name2} ${player2Name1}`.trim();
+                                    rowData.player2_name = `${player2Name2} ${player2Name1}`.trim();
                                 } else {
                                     // Fallback if structure is different
-                                    rowData.name1 = '';
-                                    rowData.name2 = '';
+                                    rowData.player1_name = '';
+                                    rowData.player2_name = '';
                                 }
                             } else {
                                 // Fallback to text content if selectors not found
                                 const fullName = cell.textContent.trim();
                                 const nameParts = fullName.split(' ');
                                 if (nameParts.length >= 2) {
-                                    rowData.name1 = nameParts.slice(0, -1).join(' ');
-                                    rowData.name2 = nameParts[nameParts.length - 1];
+                                    rowData.player1_name = nameParts.slice(0, -1).join(' ');
+                                    rowData.player2_name = nameParts[nameParts.length - 1];
                                 } else {
-                                    rowData.name1 = fullName;
-                                    rowData.name2 = '';
+                                    rowData.player1_name = fullName;
+                                    rowData.player2_name = '';
                                 }
                             }
                         } else if (header === 'NATION') {
                             // Extract nation from img title attribute
                             const img = cell.querySelector('img');
-                            rowData[header] = img ? img.getAttribute('title') || '' : '';
+                            rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
                         } else {
                             // Extract text content, removing any nested elements
                             rowData[header] = cell.textContent.trim();
