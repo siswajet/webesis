@@ -13,9 +13,10 @@
         "node": ">=14"
     },
     "dependencies": {
+        "@supabase/supabase-js": "^2.76.1",
         "dotenv": "^16.1.4",
-        "playwright": "^1.45.0",
         "minimist": "^1.2.8",
+        "playwright": "^1.45.0",
         "user-agents": "^1.0.910"
     }
 }

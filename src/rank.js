@@ -5,6 +5,13 @@ const dotenv = require('dotenv');
 dotenv.config();
 const { chromium } = require('playwright');
 const UserAgent = require('user-agents');
+const { createClient } = require('@supabase/supabase-js');
+const readline = require('readline');
+
+// Initialize Supabase client
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_ANON_KEY;
+const supabase = createClient(supabaseUrl, supabaseKey);
 
 // Helper to click element if exists
 async function clickIfExists(el) {
@@ -322,7 +329,7 @@ async function scrape(url, options = {}) {
                     } else {
                         console.log('No RANKING specified in .env, skipping selection');
                     }
-                    
+
                     if (!activeRankingName) {
                         // If not set by selection, get the current text
                         const selection = await rankingSelect.$('.v-select__selection');
@@ -631,6 +638,7 @@ async function scrape(url, options = {}) {
                             // Extract nation from img title attribute
                             const img = cell.querySelector('img');
                             rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
+                            rowData.nationality2 = '';
                         } else if (header === 'POINTS') {
                             if (hasTournamentsColumn) {
                                 // Convert POINTS to number, removing commas
@@ -681,6 +689,52 @@ async function scrape(url, options = {}) {
                 const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
                 fs.writeFileSync(jsonPath, JSON.stringify(tableData, null, 2), 'utf8');
                 console.log('Saved ranking data to', jsonPath);
+
+                // Display selected info before asking
+                const weekNumber = selectedWeek ? selectedWeek.match(/^Week (\d+)/)?.[1] : 'Unknown';
+                const weekDate = selectedWeek ? selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/)?.[1] : 'Unknown';
+
+                console.log('\n=== Info Data yang Akan Disimpan ===');
+                console.log(`Category: ${activeDisciplineCode}`);
+                console.log(`Rank Category: ${activeRankingIndex}`);
+                console.log(`Rank Name: ${activeRankingName}`);
+                console.log(`Week: ${weekNumber}`);
+                console.log(`Week Date: ${weekDate}`);
+                console.log(`Total Records: ${tableData.data.length}`);
+                console.log('=====================================\n');
+
+                // Ask user if they want to save to database
+                const rl = readline.createInterface({
+                    input: process.stdin,
+                    output: process.stdout
+                });
+
+                rl.question('', async (answer) => {
+                    rl.close();
+
+                    const shouldSave = answer.toLowerCase() === 'y' || answer.toLowerCase() === '' || answer === '';
+
+                    if (shouldSave) {
+                        // Save to Supabase
+                        try {
+                            const { data, error } = await supabase
+                                .from('bwf_rankings')
+                                .upsert(tableData.data, {
+                                    onConflict: 'rank,category,rank_category,week,player1_name'
+                                });
+
+                            if (error) {
+                                console.error('Error saving to Supabase:', error);
+                            } else {
+                                console.log(`Successfully saved ${data ? data.length : 'unknown number of'} records to Supabase`);
+                            }
+                        } catch (err) {
+                            console.error('Failed to save to Supabase:', err.message);
+                        }
+                    } else {
+                        console.log('Data tidak disimpan ke database');
+                    }
+                });
             } else {
                 console.log('No table data found');
             }
@@ -713,6 +767,7 @@ if (require.main === module) {
         if (res.success) {
             console.log('--- Scraping finished successfully ---');
             console.log('HTML saved to scraped.html');
+            console.log('Apakah data mau disimpan ke database? (Y/n): ');
         } else {
             console.error('--- Scraping failed ---');
             if (res.error) console.error(res.error);
