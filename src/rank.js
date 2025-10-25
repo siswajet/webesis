@@ -349,7 +349,7 @@ async function scrape(url, options = {}) {
             if (activeRankingName) {
                 const rankingIndex = rankings.indexOf(activeRankingName);
                 if (rankingIndex !== -1) {
-                    activeRankingIndex = rankingIndex + 1; // 1-based index
+                    activeRankingIndex = rankingIndex; // 0-based index for Supabase
                 }
             }
 
@@ -717,11 +717,30 @@ async function scrape(url, options = {}) {
                     if (shouldSave) {
                         // Save to Supabase
                         try {
+                            // Delete existing records first
+                            const { error: deleteError } = await supabase
+                                .from('bwf_rankings')
+                                .delete()
+                                .eq('category', activeDisciplineCode)
+                                .eq('rank_category', activeRankingIndex)
+                                .eq('week_date', weekDate);
+
+                            if (deleteError) {
+                                console.error('Error deleting existing records:', deleteError);
+                            } else {
+                                console.log('Deleted existing records for this category, rank_category, and week_date');
+                            }
+
+                            // Remove breakdown field from data before saving
+                            const dataToSave = tableData.data.map(row => {
+                                const { breakdown, ...rest } = row;
+                                return rest;
+                            });
+
+                            // Insert new data
                             const { data, error } = await supabase
                                 .from('bwf_rankings')
-                                .upsert(tableData.data, {
-                                    onConflict: 'rank,category,rank_category,week,player1_name'
-                                });
+                                .insert(dataToSave);
 
                             if (error) {
                                 console.error('Error saving to Supabase:', error);
