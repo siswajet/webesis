@@ -689,41 +689,100 @@ async function scrape(url, options = {}) {
                 const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
                 fs.writeFileSync(jsonPath, JSON.stringify(tableData, null, 2), 'utf8');
                 console.log('Saved ranking data to', jsonPath);
+            } else {
+                console.log('No table data found');
+            }
 
-                // Display selected info before asking
-                const weekNumber = selectedWeek ? selectedWeek.match(/^Week (\d+)/)?.[1] : 'Unknown';
-                const weekDate = selectedWeek ? selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/)?.[1] : 'Unknown';
+            await browser.close();
+            return { success: true, path: outPath };
+        } catch (err) {
+            console.error(`Attempt ${attempt} failed:`, err && err.message ? err.message : err);
+            if (attempt < maxAttempts) {
+                const backoff = 2000 * attempt;
+                console.log(`Retrying after ${backoff}ms...`);
+                await page.waitForTimeout(backoff);
+            } else {
+                try { await browser.close(); } catch (e) { }
+                return { success: false, error: err };
+            }
+        }
+    }
+}
 
-                console.log('\n=== Info Data yang Akan Disimpan ===');
-                console.log(`Category: ${activeDisciplineCode}`);
-                console.log(`Rank Category: ${activeRankingIndex}`);
-                console.log(`Rank Name: ${activeRankingName}`);
-                console.log(`Week: ${weekNumber}`);
-                console.log(`Week Date: ${weekDate}`);
-                console.log(`Total Records: ${tableData.data.length}`);
-                console.log('=====================================\n');
+if (require.main === module) {
+    const url = process.env.TARGET_URL;
+    if (!url) {
+        console.error('Please set TARGET_URL in your .env file');
+        process.exit(2);
+    }
 
-                // Ask user if they want to save to database
-                const rl = readline.createInterface({
-                    input: process.stdin,
-                    output: process.stdout
-                });
+    // Display selected info before starting
+    const weekNumber = process.env.WEEK ? process.env.WEEK.match(/^Week (\d+)/)?.[1] : 'Unknown';
+    const weekDate = process.env.WEEK ? process.env.WEEK.match(/\((\d{4}-\d{2}-\d{2})\)/)?.[1] : 'Unknown';
+    const activeDisciplineCode = process.env.DISCIPLINE || 'Unknown';
+    const activeRankingName = process.env.RANKING || 'Unknown';
+    const activeRankingIndex = 0; // Assuming 0-based index
 
-                rl.question('', async (answer) => {
-                    rl.close();
+    console.log('--- Web Scraper Started ---');
+    console.log('Target URL:', url);
+    console.log('\n=== Info Data yang Akan Disimpan ===');
+    console.log(`Category: ${activeDisciplineCode}`);
+    console.log(`Rank Category: ${activeRankingIndex}`);
+    console.log(`Rank Name: ${activeRankingName}`);
+    console.log(`Week: ${weekNumber}`);
+    console.log(`Week Date: ${weekDate}`);
+    console.log('=====================================\n');
 
-                    const shouldSave = answer.toLowerCase() === 'y' || answer.toLowerCase() === '' || answer === '';
+    // Ask user if they want to save to database before starting
+    const rl = readline.createInterface({
+        input: process.stdin,
+        output: process.stdout
+    });
+
+    rl.question('Apakah data mau disimpan ke database? (Y/n): ', async (answer) => {
+        rl.close();
+
+        const shouldSave = answer.toLowerCase() === 'y' || answer.toLowerCase() === '' || answer === '';
+
+        console.log('Starting scraping...');
+        scrape(url).then(async (res) => {
+            if (res.success) {
+                console.log('--- Scraping finished successfully ---');
+                console.log('HTML saved to scraped.html');
+
+                // Read the saved JSON data
+                const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
+                let tableData = null;
+                try {
+                    tableData = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+                } catch (e) {
+                    console.error('Failed to read ranking_data.json:', e.message);
+                    process.exit(1);
+                }
+
+                if (tableData && tableData.data) {
+                    console.log(`Total Records: ${tableData.data.length}`);
 
                     if (shouldSave) {
+                        // Get the actual values from the data
+                        const firstRow = tableData.data[0];
+                        const actualCategory = firstRow.category;
+                        const actualRankCategory = firstRow.rank_category;
+                        const actualWeekDate = firstRow.week_date;
+
+                        console.log(`Actual Category: ${actualCategory}`);
+                        console.log(`Actual Rank Category: ${actualRankCategory}`);
+                        console.log(`Actual Week Date: ${actualWeekDate}`);
+
                         // Save to Supabase
                         try {
-                            // Delete existing records first
+                            // Delete existing records first based on the unique constraint fields
                             const { error: deleteError } = await supabase
                                 .from('bwf_rankings')
                                 .delete()
-                                .eq('category', activeDisciplineCode)
-                                .eq('rank_category', activeRankingIndex)
-                                .eq('week_date', weekDate);
+                                .eq('category', actualCategory)
+                                .eq('rank_category', actualRankCategory)
+                                .eq('week_date', actualWeekDate);
 
                             if (deleteError) {
                                 console.error('Error deleting existing records:', deleteError);
@@ -753,45 +812,15 @@ async function scrape(url, options = {}) {
                     } else {
                         console.log('Data tidak disimpan ke database');
                     }
-                });
+                } else {
+                    console.log('No table data found in ranking_data.json');
+                }
             } else {
-                console.log('No table data found');
+                console.error('--- Scraping failed ---');
+                if (res.error) console.error(res.error);
+                process.exit(1);
             }
-
-            await browser.close();
-            return { success: true, path: outPath };
-        } catch (err) {
-            console.error(`Attempt ${attempt} failed:`, err && err.message ? err.message : err);
-            if (attempt < maxAttempts) {
-                const backoff = 2000 * attempt;
-                console.log(`Retrying after ${backoff}ms...`);
-                await page.waitForTimeout(backoff);
-            } else {
-                try { await browser.close(); } catch (e) { }
-                return { success: false, error: err };
-            }
-        }
-    }
-}
-
-if (require.main === module) {
-    const url = process.env.TARGET_URL;
-    if (!url) {
-        console.error('Please set TARGET_URL in your .env file');
-        process.exit(2);
-    }
-    console.log('--- Web Scraper Started ---');
-    console.log('Target URL:', url);
-    scrape(url).then(res => {
-        if (res.success) {
-            console.log('--- Scraping finished successfully ---');
-            console.log('HTML saved to scraped.html');
-            console.log('Apakah data mau disimpan ke database? (Y/n): ');
-        } else {
-            console.error('--- Scraping failed ---');
-            if (res.error) console.error(res.error);
-            process.exit(1);
-        }
+        });
     });
 }
 
