@@ -545,7 +545,7 @@ async function scrape(url, options = {}) {
                                     }
                                 }
                                 // Store as separate columns
-                                rowData.rank = rankValue;
+                                rowData.rank = parseInt(rankValue, 10) || 0;
                                 rowData.rank_change = rank_change;
                                 rowData.change_value = change_value;
                             } else {
@@ -593,6 +593,14 @@ async function scrape(url, options = {}) {
                             // Extract nation from img title attribute
                             const img = cell.querySelector('img');
                             rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
+                        } else if (header === 'POINTS') {
+                            // Convert POINTS to number, removing commas
+                            const pointsText = cell.textContent.trim().replace(/,/g, '');
+                            rowData[header] = parseInt(pointsText, 10) || 0;
+                        } else if (header === 'TOURNAMENTS') {
+                            // Convert TOURNAMENTS to number
+                            const tournamentsText = cell.textContent.trim();
+                            rowData[header] = parseInt(tournamentsText, 10) || 0;
                         } else {
                             // Extract text content, removing any nested elements
                             rowData[header] = cell.textContent.trim();
