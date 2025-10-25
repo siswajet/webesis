@@ -269,6 +269,7 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting disciplines:', e.message);
             }
 
+            let activeRankingName = '';
             // Extract and select ranking types from dropdown
             let rankings = [];
             const selectedRanking = process.env.RANKING;
@@ -276,26 +277,25 @@ async function scrape(url, options = {}) {
                 // Find and click the ranking dropdown to open it
                 const rankingSelect = await page.$('.v-select__slot:has-text("BWF World Rankings"), .v-select__slot:has-text("Rankings")');
                 if (rankingSelect) {
-                    await page.waitForTimeout(300 + Math.random() * 400);
-                    await rankingSelect.click();
-                    console.log('Clicked ranking select dropdown');
-                    await page.waitForTimeout(500 + Math.random() * 500);
+                    if (selectedRanking) {
+                        await page.waitForTimeout(300 + Math.random() * 400);
+                        await rankingSelect.click();
+                        console.log('Clicked ranking select dropdown');
+                        await page.waitForTimeout(500 + Math.random() * 500);
 
-                    // Extract all ranking options
-                    const rankingOptions = await page.$$('[role="option"]');
-                    for (const option of rankingOptions) {
-                        const titleElement = await option.$('.v-list-item__title');
-                        if (titleElement) {
-                            const text = await titleElement.textContent();
-                            if (text && text.trim()) {
-                                rankings.push(text.trim());
+                        // Extract all ranking options
+                        const rankingOptions = await page.$$('[role="option"]');
+                        for (const option of rankingOptions) {
+                            const titleElement = await option.$('.v-list-item__title');
+                            if (titleElement) {
+                                const text = await titleElement.textContent();
+                                if (text && text.trim()) {
+                                    rankings.push(text.trim());
+                                }
                             }
                         }
-                    }
-                    console.log('Found ranking types:', rankings);
+                        console.log('Found ranking types:', rankings);
 
-                    // Select the ranking from .env if specified
-                    if (selectedRanking) {
                         let selectedOption = null;
                         for (const option of rankingOptions) {
                             const titleElement = await option.$('.v-list-item__title');
@@ -311,6 +311,7 @@ async function scrape(url, options = {}) {
                             await page.waitForTimeout(200 + Math.random() * 300);
                             await selectedOption.click();
                             console.log('Selected ranking:', selectedRanking);
+                            activeRankingName = selectedRanking;
                             await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
                         } else {
                             console.log(`Specified ranking "${selectedRanking}" not found in options. Available:`, rankings);
@@ -320,15 +321,29 @@ async function scrape(url, options = {}) {
                         }
                     } else {
                         console.log('No RANKING specified in .env, skipping selection');
-                        // Close the dropdown
-                        await page.keyboard.press('Escape');
-                        await page.waitForTimeout(200 + Math.random() * 300);
                     }
+                    
+                    if (!activeRankingName) {
+                        // If not set by selection, get the current text
+                        const selection = await rankingSelect.$('.v-select__selection');
+                        if (selection) {
+                            activeRankingName = (await selection.textContent()).trim();
+                        }
+                    }
+
                 } else {
                     console.log('Ranking select not found');
                 }
             } catch (e) {
                 console.log('Error extracting/selecting rankings:', e.message);
+            }
+
+            let activeRankingIndex = 0;
+            if (activeRankingName) {
+                const rankingIndex = rankings.indexOf(activeRankingName);
+                if (rankingIndex !== -1) {
+                    activeRankingIndex = rankingIndex + 1; // 1-based index
+                }
             }
 
             // Extract and select week options from dropdown
@@ -499,7 +514,7 @@ async function scrape(url, options = {}) {
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
 
-            const tableData = await page.evaluate((disciplineCode) => {
+            const tableData = await page.evaluate(({ disciplineCode, rankingIndex }) => {
                 // Extract the selected week from the page
                 let selectedWeek = 'Unknown';
                 const weekSlots = document.querySelectorAll('.v-select__slot');
@@ -645,6 +660,7 @@ async function scrape(url, options = {}) {
                     const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
                     rowData.week_date = dateMatch ? dateMatch[1] : '';
                     rowData.category = disciplineCode;
+                    rowData.rank_category = rankingIndex;
 
                     const lowerCaseRowData = {};
                     for (const key in rowData) {
@@ -653,13 +669,13 @@ async function scrape(url, options = {}) {
                     rows.push(lowerCaseRowData);
                 });
 
-                processingHeaders.push('category');
+                processingHeaders.push('category', 'rank_category');
 
                 return {
                     headers: processingHeaders.map(h => h.toLowerCase()),
                     data: rows
                 };
-            }, activeDisciplineCode);
+            }, { disciplineCode: activeDisciplineCode, rankingIndex: activeRankingIndex });
 
             if (tableData) {
                 const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
