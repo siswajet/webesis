@@ -837,6 +837,23 @@ if (require.main === module) {
                             } else {
                                 console.log(`Successfully saved ${data ? data.length : 'unknown number of'} records to Supabase`);
                             }
+
+                            // Save week data to Supabase
+                            const weekDataPath = path.resolve(process.cwd(), 'bwf_weeks.json');
+                            if (fs.existsSync(weekDataPath)) {
+                                const weekData = JSON.parse(fs.readFileSync(weekDataPath, 'utf8'));
+                                const { data: weekInsertData, error: weekError } = await supabase
+                                    .from('bwf_weeks')
+                                    .upsert(weekData, {
+                                        onConflict: 'rank_category,week_date'
+                                    });
+
+                                if (weekError) {
+                                    console.error('Error saving week data to Supabase:', weekError);
+                                } else {
+                                    console.log(`Successfully saved ${weekInsertData ? weekInsertData.length : 'unknown number of'} week records to Supabase`);
+                                }
+                            }
                         } catch (err) {
                             console.error('Failed to save to Supabase:', err.message);
                         }
