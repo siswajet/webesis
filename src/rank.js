@@ -492,6 +492,19 @@ async function scrape(url, options = {}) {
 
             // Extract datatable data
             const tableData = await page.evaluate(() => {
+                // Extract the selected week from the page
+                let selectedWeek = 'Unknown';
+                const weekSlots = document.querySelectorAll('.v-select__slot');
+                for (let slot of weekSlots) {
+                    if (slot.textContent.includes('Week')) {
+                        const selection = slot.querySelector('.v-select__selection');
+                        if (selection) {
+                            selectedWeek = selection.textContent.trim();
+                            break;
+                        }
+                    }
+                }
+
                 const table = document.querySelector('#table_id');
                 if (!table) return null;
 
@@ -585,6 +598,10 @@ async function scrape(url, options = {}) {
                             rowData[header] = cell.textContent.trim();
                         }
                     });
+                    rowData.week = selectedWeek;
+                    // Extract date part from selectedWeek, e.g., "Week 43 (2025-10-21)" -> "2025-10-21"
+                    const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
+                    rowData.week_date = dateMatch ? dateMatch[1] : '';
                     rows.push(rowData);
                 });
 
