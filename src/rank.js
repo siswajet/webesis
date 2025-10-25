@@ -721,7 +721,21 @@ if (require.main === module) {
     const weekDate = process.env.WEEK ? process.env.WEEK.match(/\((\d{4}-\d{2}-\d{2})\)/)?.[1] : 'Unknown';
     const activeDisciplineCode = process.env.DISCIPLINE || 'Unknown';
     const activeRankingName = process.env.RANKING || 'Unknown';
-    const activeRankingIndex = 0; // Assuming 0-based index
+
+    // Determine rank category index from daftar.json if available
+    let activeRankingIndex = 0;
+    try {
+        const daftarPath = path.resolve(process.cwd(), 'daftar.json');
+        if (fs.existsSync(daftarPath)) {
+            const daftarData = JSON.parse(fs.readFileSync(daftarPath, 'utf8'));
+            if (daftarData.ranking && activeRankingName !== 'Unknown') {
+                activeRankingIndex = daftarData.ranking.indexOf(activeRankingName);
+                if (activeRankingIndex === -1) activeRankingIndex = 0;
+            }
+        }
+    } catch (e) {
+        // Ignore errors, use default
+    }
 
     console.log('--- Web Scraper Started ---');
     console.log('Target URL:', url);
