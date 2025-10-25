@@ -513,116 +513,114 @@ async function scrape(url, options = {}) {
                 headerCells.forEach(cell => {
                     headers.push(cell.textContent.trim());
                 });
+                // Ensure TOURNAMENTS is included
+                if (!headers.includes('TOURNAMENTS')) {
+                    headers.splice(3, 0, 'TOURNAMENTS'); // Insert before POINTS
+                }
 
                 const rows = [];
                 const bodyRows = table.querySelectorAll('tbody tr');
                 bodyRows.forEach(row => {
                     const cells = row.querySelectorAll('td');
                     const rowData = {};
-                    // Manually parse each cell based on known positions
-                    // Headers: RANK, NAME, NATION, TOURNAMENTS, POINTS, BREAKDOWN
-                    // Cells: 0=RANK, 1=NAME, 2=NATION, 3=POINTS, 4=BREAKDOWN
+                    cells.forEach((cell, index) => {
+                        const header = headers[index] || `col_${index}`;
+                        if (header === 'RANK') {
+                            // Special extraction for RANK column - break down into separate fields
+                            const rankWrapper = cell.querySelector('.col-rank-wrapper');
+                            if (rankWrapper) {
+                                const rankValue = rankWrapper.querySelector('.rank-value')?.textContent.trim() || '';
+                                const changeSpan = rankWrapper.querySelector('.ranking-change');
+                                let rank_change = 0;
+                                let change_value = 0;
+                                if (changeSpan) {
+                                    const style = changeSpan.getAttribute('style') || '';
+                                    if (style.includes('color: green')) {
+                                        rank_change = 1;
+                                    } else if (style.includes('color: red')) {
+                                        rank_change = -1;
+                                    } else {
+                                        rank_change = 0;
+                                    }
+                                    const changeText = changeSpan.textContent.trim();
+                                    const match = changeText.match(/(\d+)/);
+                                    if (match) {
+                                        change_value = parseInt(match[1], 10);
+                                    }
+                                }
+                                // Store as separate columns
+                                rowData.rank = parseInt(rankValue, 10) || 0;
+                                rowData.rank_change = rank_change;
+                                rowData.change_value = change_value;
+                            } else {
+                                // Fallback to original text
+                                rowData.rank = cell.textContent.trim();
+                                rowData.rank_change = 0;
+                                rowData.change_value = 0;
+                            }
+                        } else if (header === 'NAME') {
+                            // Extract player 1 and player 2 names separately
+                            const playerDiv = cell.querySelector('.player');
+                            if (playerDiv) {
+                                const playerSpans = playerDiv.querySelectorAll('span > a > span');
 
-                    // RANK
-                    const rankCell = cells[0];
-                    if (rankCell) {
-                        const rankWrapper = rankCell.querySelector('.col-rank-wrapper');
-                        if (rankWrapper) {
-                            const rankValue = rankWrapper.querySelector('.rank-value')?.textContent.trim() || '';
-                            const changeSpan = rankWrapper.querySelector('.ranking-change');
-                            let rank_change = 0;
-                            let change_value = 0;
-                            if (changeSpan) {
-                                const style = changeSpan.getAttribute('style') || '';
-                                if (style.includes('color: green')) {
-                                    rank_change = 1;
-                                } else if (style.includes('color: red')) {
-                                    rank_change = -1;
+                                if (playerSpans.length >= 2) {
+                                    // Player 1
+                                    const player1Span = playerSpans[0];
+                                    const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
+                                    const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
+                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
+
+                                    // Player 2
+                                    const player2Span = playerSpans[1];
+                                    const player2Name2 = player2Span.querySelector('.name-2')?.textContent.trim() || '';
+                                    const player2Name1 = player2Span.querySelector('.name-1')?.textContent.trim() || '';
+                                    rowData.player2_name = `${player2Name2} ${player2Name1}`.trim();
                                 } else {
-                                    rank_change = 0;
+                                    // Fallback if structure is different
+                                    rowData.player1_name = '';
+                                    rowData.player2_name = '';
                                 }
-                                const changeText = changeSpan.textContent.trim();
-                                const match = changeText.match(/(\d+)/);
-                                if (match) {
-                                    change_value = parseInt(match[1], 10);
+                            } else {
+                                // Fallback to text content if selectors not found
+                                const fullName = cell.textContent.trim();
+                                const nameParts = fullName.split(' ');
+                                if (nameParts.length >= 2) {
+                                    rowData.player1_name = nameParts.slice(0, -1).join(' ');
+                                    rowData.player2_name = nameParts[nameParts.length - 1];
+                                } else {
+                                    rowData.player1_name = fullName;
+                                    rowData.player2_name = '';
                                 }
                             }
-                            rowData.rank = parseInt(rankValue, 10) || 0;
-                            rowData.rank_change = rank_change;
-                            rowData.change_value = change_value;
+                        } else if (header === 'NATION') {
+                            // Extract nation from img title attribute
+                            const img = cell.querySelector('img');
+                            rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
+                        } else if (header === 'POINTS') {
+                            // Convert POINTS to number, removing commas
+                            const pointsText = cell.textContent.trim().replace(/,/g, '');
+                            rowData[header] = parseInt(pointsText, 10) || 0;
+                        } else if (header === 'TOURNAMENTS') {
+                            // Convert TOURNAMENTS to number
+                            const tournamentsText = cell.textContent.trim();
+                            rowData[header] = parseInt(tournamentsText, 10) || 0;
                         } else {
-                            rowData.rank = rankCell.textContent.trim();
-                            rowData.rank_change = 0;
-                            rowData.change_value = 0;
+                            // Extract text content, removing any nested elements
+                            rowData[header] = cell.textContent.trim();
                         }
-                    }
-
-                    // NAME
-                    const nameCell = cells[1];
-                    if (nameCell) {
-                        const playerDiv = nameCell.querySelector('.player');
-                        if (playerDiv) {
-                            const playerSpans = playerDiv.querySelectorAll('span > a > span');
-                            if (playerSpans.length >= 2) {
-                                const player1Span = playerSpans[0];
-                                const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
-                                const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
-                                rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
-
-                                const player2Span = playerSpans[1];
-                                const player2Name2 = player2Span.querySelector('.name-2')?.textContent.trim() || '';
-                                const player2Name1 = player2Span.querySelector('.name-1')?.textContent.trim() || '';
-                                rowData.player2_name = `${player2Name2} ${player2Name1}`.trim();
-                            } else {
-                                rowData.player1_name = '';
-                                rowData.player2_name = '';
-                            }
-                        } else {
-                            const fullName = nameCell.textContent.trim();
-                            const nameParts = fullName.split(' ');
-                            if (nameParts.length >= 2) {
-                                rowData.player1_name = nameParts.slice(0, -1).join(' ');
-                                rowData.player2_name = nameParts[nameParts.length - 1];
-                            } else {
-                                rowData.player1_name = fullName;
-                                rowData.player2_name = '';
-                            }
-                        }
-                    }
-
-                    // NATION
-                    const nationCell = cells[2];
-                    if (nationCell) {
-                        const img = nationCell.querySelector('img');
-                        rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
-                    }
-
-                    // TOURNAMENTS (not in HTML, set to 0)
-                    rowData.TOURNAMENTS = 0;
-
-                    // POINTS
-                    const pointsCell = cells[3];
-                    if (pointsCell) {
-                        const pointsText = pointsCell.textContent.trim().replace(/,/g, '');
-                        rowData.POINTS = parseInt(pointsText, 10) || 0;
-                    }
-
-                    // BREAKDOWN
-                    const breakdownCell = cells[4];
-                    if (breakdownCell) {
-                        rowData.BREAKDOWN = breakdownCell.textContent.trim();
-                    }
-
+                    });
                     // Extract week number and date separately
                     const weekMatch = selectedWeek.match(/^Week (\d+)/);
                     rowData.week = weekMatch ? parseInt(weekMatch[1], 10) : 0;
+                    // Extract date part from selectedWeek, e.g., "Week 43 (2025-10-21)" -> "2025-10-21"
                     const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
                     rowData.week_date = dateMatch ? dateMatch[1] : '';
                     rows.push(rowData);
                 });
 
                 return {
-                    headers: ['RANK', 'NAME', 'NATION', 'TOURNAMENTS', 'POINTS', 'BREAKDOWN'],
+                    headers,
                     data: rows
                 };
             });
