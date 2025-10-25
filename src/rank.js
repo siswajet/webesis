@@ -393,6 +393,7 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting/selecting weeks:', e.message);
             }
 
+            let activeDisciplineName = '';
             // Click on the specified discipline tab from .env, or fall back to active
             try {
                 const selectedDiscipline = process.env.DISCIPLINE;
@@ -406,6 +407,7 @@ async function scrape(url, options = {}) {
                             await page.waitForTimeout(300 + Math.random() * 400);
                             await link.click();
                             console.log('Clicked discipline tab:', selectedDiscipline);
+                            activeDisciplineName = selectedDiscipline;
                             await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for table to load
                         }
                     } else {
@@ -414,18 +416,25 @@ async function scrape(url, options = {}) {
                 }
                 if (!disciplineTab) {
                     // Fall back to active
-                    const activeDiscipline = await page.$('ul.ranking-event-tabs li.active a');
-                    if (activeDiscipline) {
-                        await page.waitForTimeout(300 + Math.random() * 400);
-                        await activeDiscipline.click();
-                        console.log('Clicked active discipline tab');
-                        await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for table to load
+                    const activeDisciplineElement = await page.$('ul.ranking-event-tabs li.active a span.ranking-tab-desktop');
+                    if (activeDisciplineElement) {
+                        activeDisciplineName = (await activeDisciplineElement.textContent()).trim();
+                        console.log('Using active discipline tab:', activeDisciplineName);
+                        // Don't click if it's already active
                     } else {
                         console.log('No active discipline tab found');
                     }
                 }
             } catch (e) {
                 console.log('Error clicking discipline tab:', e.message);
+            }
+
+            let activeDisciplineCode = '';
+            if (activeDisciplineName) {
+                const disciplineIndex = disciplines.indexOf(activeDisciplineName);
+                if (disciplineIndex !== -1) {
+                    activeDisciplineCode = disciplineCodes[disciplineIndex];
+                }
             }
 
             // Save rankings, weeks, and disciplines to JSON file based on environment settings
@@ -490,8 +499,7 @@ async function scrape(url, options = {}) {
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
 
-            // Extract datatable data
-            const tableData = await page.evaluate(() => {
+            const tableData = await page.evaluate((disciplineCode) => {
                 // Extract the selected week from the page
                 let selectedWeek = 'Unknown';
                 const weekSlots = document.querySelectorAll('.v-select__slot');
@@ -636,14 +644,22 @@ async function scrape(url, options = {}) {
                     // Extract date part from selectedWeek, e.g., "Week 43 (2025-10-21)" -> "2025-10-21"
                     const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
                     rowData.week_date = dateMatch ? dateMatch[1] : '';
-                    rows.push(rowData);
+                    rowData.category = disciplineCode;
+
+                    const lowerCaseRowData = {};
+                    for (const key in rowData) {
+                        lowerCaseRowData[key.toLowerCase()] = rowData[key];
+                    }
+                    rows.push(lowerCaseRowData);
                 });
 
+                processingHeaders.push('category');
+
                 return {
-                    headers: processingHeaders,
+                    headers: processingHeaders.map(h => h.toLowerCase()),
                     data: rows
                 };
-            });
+            }, activeDisciplineCode);
 
             if (tableData) {
                 const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
