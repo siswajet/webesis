@@ -513,9 +513,12 @@ async function scrape(url, options = {}) {
                 headerCells.forEach(cell => {
                     headers.push(cell.textContent.trim());
                 });
-                // Ensure TOURNAMENTS is included if not present
-                if (!headers.includes('TOURNAMENTS')) {
-                    headers.splice(3, 0, 'TOURNAMENTS'); // Insert before POINTS
+                const hasTournamentsColumn = headers.includes('TOURNAMENTS');
+
+                // Create a new header array for processing that includes TOURNAMENTS
+                const processingHeaders = [...headers];
+                if (!hasTournamentsColumn) {
+                    processingHeaders.splice(3, 0, 'TOURNAMENTS'); // Insert before POINTS
                 }
 
                 const rows = [];
@@ -524,7 +527,7 @@ async function scrape(url, options = {}) {
                     const cells = row.querySelectorAll('td');
                     const rowData = {};
                     cells.forEach((cell, index) => {
-                        const header = headers[index] || `col_${index}`;
+                        const header = processingHeaders[index] || `col_${index}`;
                         if (header === 'RANK') {
                             // Special extraction for RANK column - break down into separate fields
                             const rankWrapper = cell.querySelector('.col-rank-wrapper');
@@ -598,13 +601,22 @@ async function scrape(url, options = {}) {
                             const img = cell.querySelector('img');
                             rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
                         } else if (header === 'POINTS') {
-                            // Convert POINTS to number, removing commas
-                            const pointsText = cell.textContent.trim().replace(/,/g, '');
-                            rowData[header] = parseInt(pointsText, 10) || 0;
+                            if (hasTournamentsColumn) {
+                                // Convert POINTS to number, removing commas
+                                const pointsText = cell.textContent.trim().replace(/,/g, '');
+                                rowData[header] = parseInt(pointsText, 10) || 0;
+                            }
                         } else if (header === 'TOURNAMENTS') {
-                            // Convert TOURNAMENTS to number
-                            const tournamentsText = cell.textContent.trim();
-                            rowData[header] = parseInt(tournamentsText, 10) || 0;
+                            if (hasTournamentsColumn) {
+                                // Convert TOURNAMENTS to number
+                                const tournamentsText = cell.textContent.trim();
+                                rowData[header] = parseInt(tournamentsText, 10) || 0;
+                            } else {
+                                // This cell is actually POINTS, and TOURNAMENTS should be 0
+                                rowData['TOURNAMENTS'] = 0;
+                                const pointsText = cell.textContent.trim().replace(/,/g, '');
+                                rowData['POINTS'] = parseInt(pointsText, 10) || 0;
+                            }
                         } else {
                             // Extract text content, removing any nested elements
                             rowData[header] = cell.textContent.trim();
@@ -620,7 +632,7 @@ async function scrape(url, options = {}) {
                 });
 
                 return {
-                    headers,
+                    headers: processingHeaders,
                     data: rows
                 };
             });
