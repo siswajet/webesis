@@ -567,7 +567,15 @@ async function scrape(url, options = {}) {
                             if (playerDiv) {
                                 const playerSpans = playerDiv.querySelectorAll('span > a > span');
 
-                                if (playerSpans.length >= 2) {
+                                if (playerSpans.length === 1) {
+                                    // Singles player
+                                    const player1Span = playerSpans[0];
+                                    const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
+                                    const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
+                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
+                                    rowData.player2_name = ''; // No second player
+                                } else if (playerSpans.length >= 2) {
+                                    // Doubles players
                                     // Player 1
                                     const player1Span = playerSpans[0];
                                     const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
