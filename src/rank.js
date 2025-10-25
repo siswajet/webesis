@@ -485,6 +485,23 @@ async function scrape(url, options = {}) {
                 console.log('Saved data to', dataPath);
             }
 
+            // Save week data with rank_category to bwf_weeks.json
+            if (weeks.length > 0) {
+                const weekDataPath = path.resolve(process.cwd(), 'bwf_weeks.json');
+                const weekData = weeks.map((week, index) => {
+                    const weekMatch = week.match(/^Week (\d+)/);
+                    const dateMatch = week.match(/\((\d{4}-\d{2}-\d{2})\)/);
+                    return {
+                        week: weekMatch ? parseInt(weekMatch[1], 10) : 0,
+                        week_date: dateMatch ? dateMatch[1] : '',
+                        rank_category: activeRankingIndex
+                    };
+                });
+
+                fs.writeFileSync(weekDataPath, JSON.stringify(weekData, null, 2), 'utf8');
+                console.log('Saved week data to', weekDataPath);
+            }
+
             // Simulate selecting 100 per page (Vuetify v-select with perpage class)
             try {
                 // Find the perpage select element
