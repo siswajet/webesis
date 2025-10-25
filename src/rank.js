@@ -243,12 +243,28 @@ async function scrape(url, options = {}) {
 
             // Extract disciplines from tabs
             let disciplines = [];
+            let disciplineCodes = [];
             try {
-                disciplines = await page.evaluate(() => {
-                    const tabs = document.querySelectorAll('ul.ranking-event-tabs li a span.ranking-tab-desktop');
-                    return Array.from(tabs).map(span => span.textContent.trim());
+                const disciplineData = await page.evaluate(() => {
+                    const tabs = document.querySelectorAll('ul.ranking-event-tabs li a');
+                    const names = [];
+                    const codes = [];
+                    tabs.forEach(tab => {
+                        const desktopSpan = tab.querySelector('span.ranking-tab-desktop');
+                        const mobileSpan = tab.querySelector('span.ranking-tab-mobile');
+                        if (desktopSpan) {
+                            names.push(desktopSpan.textContent.trim());
+                        }
+                        if (mobileSpan) {
+                            codes.push(mobileSpan.textContent.trim());
+                        }
+                    });
+                    return { names, codes };
                 });
+                disciplines = disciplineData.names;
+                disciplineCodes = disciplineData.codes;
                 console.log('Found disciplines:', disciplines);
+                console.log('Found discipline codes:', disciplineCodes);
             } catch (e) {
                 console.log('Error extracting disciplines:', e.message);
             }
@@ -431,6 +447,7 @@ async function scrape(url, options = {}) {
             if (saveRanking && rankings.length > 0) dataToSave.ranking = rankings;
             if (saveWeek && weeks.length > 0) dataToSave.week = weeks;
             if (saveDiscipline && disciplines.length > 0) dataToSave.discipline = disciplines;
+            if (saveDiscipline && disciplineCodes.length > 0) dataToSave.discipline_code = disciplineCodes;
 
             if (Object.keys(dataToSave).length > 0) {
                 fs.writeFileSync(dataPath, JSON.stringify(dataToSave, null, 2), 'utf8');
