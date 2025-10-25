@@ -598,7 +598,9 @@ async function scrape(url, options = {}) {
                             rowData[header] = cell.textContent.trim();
                         }
                     });
-                    rowData.week = selectedWeek;
+                    // Extract week number and date separately
+                    const weekMatch = selectedWeek.match(/^Week (\d+)/);
+                    rowData.week = weekMatch ? parseInt(weekMatch[1], 10) : 0;
                     // Extract date part from selectedWeek, e.g., "Week 43 (2025-10-21)" -> "2025-10-21"
                     const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
                     rowData.week_date = dateMatch ? dateMatch[1] : '';
