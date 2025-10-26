@@ -1,0 +1,77 @@
+[
+  {
+    "week": "Week 43",
+    "week_date": "2025-10-21",
+    "is_current": true
+  },
+  {
+    "week": "Week 42",
+    "week_date": "2025-10-14",
+    "is_current": false
+  },
+  {
+    "week": "Week 41",
+    "week_date": "2025-10-07",
+    "is_current": false
+  },
+  {
+    "week": "Week 40",
+    "week_date": "2025-09-30",
+    "is_current": false
+  },
+  {
+    "week": "Week 39",
+    "week_date": "2025-09-23",
+    "is_current": false
+  },
+  {
+    "week": "Week 38",
+    "week_date": "2025-09-16",
+    "is_current": false
+  },
+  {
+    "week": "Week 37",
+    "week_date": "2025-09-09",
+    "is_current": false
+  },
+  {
+    "week": "Week 36",
+    "week_date": "2025-09-02",
+    "is_current": false
+  },
+  {
+    "week": "Week 35",
+    "week_date": "2025-08-26",
+    "is_current": false
+  },
+  {
+    "week": "Week 34",
+    "week_date": "2025-08-19",
+    "is_current": false
+  },
+  {
+    "week": "Week 33",
+    "week_date": "2025-08-12",
+    "is_current": false
+  },
+  {
+    "week": "Week 32",
+    "week_date": "2025-08-05",
+    "is_current": false
+  },
+  {
+    "week": "Week 31",
+    "week_date": "2025-07-29",
+    "is_current": false
+  },
+  {
+    "week": "Week 30",
+    "week_date": "2025-07-22",
+    "is_current": false
+  },
+  {
+    "week": "Week 29",
+    "week_date": "2025-07-15",
+    "is_current": false
+  }
+]

@@ -485,16 +485,27 @@ async function scrape(url, options = {}) {
                 console.log('Saved data to', dataPath);
             }
 
-            // Save week data with rank_category to bwf_weeks.json
+            // Save week data to badminton_weeks.json
             if (weeks.length > 0) {
-                const weekDataPath = path.resolve(process.cwd(), 'bwf_weeks.json');
-                const weekData = weeks.map((week, index) => {
+                const weekDataPath = path.resolve(process.cwd(), 'badminton_weeks.json');
+                // Find the highest week number to mark as current
+                let maxWeekNumber = 0;
+                weeks.forEach(week => {
+                    const weekMatch = week.match(/^Week (\d+)/);
+                    const weekNumber = weekMatch ? parseInt(weekMatch[1], 10) : 0;
+                    if (weekNumber > maxWeekNumber) {
+                        maxWeekNumber = weekNumber;
+                    }
+                });
+
+                const weekData = weeks.map((week) => {
                     const weekMatch = week.match(/^Week (\d+)/);
                     const dateMatch = week.match(/\((\d{4}-\d{2}-\d{2})\)/);
+                    const weekNumber = weekMatch ? parseInt(weekMatch[1], 10) : 0;
                     return {
-                        week: weekMatch ? parseInt(weekMatch[1], 10) : 0,
+                        week: `Week ${weekNumber}`,
                         week_date: dateMatch ? dateMatch[1] : '',
-                        rank_category: activeRankingIndex
+                        is_current: weekNumber === maxWeekNumber
                     };
                 });
 
@@ -838,22 +849,23 @@ if (require.main === module) {
                                 console.log(`Successfully saved ${data ? data.length : 'unknown number of'} records to Supabase`);
                             }
 
-                            // Save week data to Supabase
-                            const weekDataPath = path.resolve(process.cwd(), 'bwf_weeks.json');
-                            if (fs.existsSync(weekDataPath)) {
-                                const weekData = JSON.parse(fs.readFileSync(weekDataPath, 'utf8'));
-                                const { data: weekInsertData, error: weekError } = await supabase
-                                    .from('bwf_weeks')
-                                    .upsert(weekData, {
-                                        onConflict: 'rank_category,week_date'
+                            // Save badminton_weeks data to Supabase
+                            const badmintonWeeksPath = path.resolve(process.cwd(), 'badminton_weeks.json');
+                            if (fs.existsSync(badmintonWeeksPath)) {
+                                const badmintonWeeksData = JSON.parse(fs.readFileSync(badmintonWeeksPath, 'utf8'));
+                                const { data: badmintonWeeksInsertData, error: badmintonWeeksError } = await supabase
+                                    .from('badminton_weeks')
+                                    .upsert(badmintonWeeksData, {
+                                        onConflict: 'week_date'
                                     });
 
-                                if (weekError) {
-                                    console.error('Error saving week data to Supabase:', weekError);
+                                if (badmintonWeeksError) {
+                                    console.error('Error saving badminton_weeks data to Supabase:', badmintonWeeksError);
                                 } else {
-                                    console.log(`Successfully saved ${weekInsertData ? weekInsertData.length : 'unknown number of'} week records to Supabase`);
+                                    console.log(`Successfully saved ${badmintonWeeksInsertData ? badmintonWeeksInsertData.length : 'unknown number of'} badminton_weeks records to Supabase`);
                                 }
                             }
+
                         } catch (err) {
                             console.error('Failed to save to Supabase:', err.message);
                         }
