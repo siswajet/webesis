@@ -829,20 +829,20 @@ if (require.main === module) {
 
                         // Save to Supabase
                         try {
-                            // Delete existing records first based on the unique constraint fields
+                            console.log('Deleting existing records for week_date:', actualWeekDate);
+                            // Delete existing records first based on week_date
                             const { error: deleteError } = await supabase
                                 .from('bwf_rankings')
                                 .delete()
-                                .eq('category', actualCategory)
-                                .eq('rank_category', actualRankCategory)
                                 .eq('week_date', actualWeekDate);
 
                             if (deleteError) {
                                 console.error('Error deleting existing records:', deleteError);
                             } else {
-                                console.log('Deleted existing records for this category, rank_category, and week_date');
+                                console.log('Deleted existing records for week_date:', actualWeekDate);
                             }
 
+                            console.log('Saving data to bwf_rankings...');
                             // Remove breakdown field from data before saving
                             const dataToSave = tableData.data.map(row => {
                                 const { breakdown, ...rest } = row;
@@ -857,7 +857,7 @@ if (require.main === module) {
                             if (error) {
                                 console.error('Error saving to Supabase:', error);
                             } else {
-                                console.log(`Successfully saved ${data ? data.length : 'unknown number of'} records to Supabase`);
+                                console.log(`Successfully saved ${data ? data.length : 'unknown number of'} records to bwf_rankings`);
                             }
 
                             // Save badminton_weeks data to Supabase
