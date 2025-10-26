@@ -415,49 +415,217 @@ async function scrape(url, options = {}) {
                 console.log('Error extracting/selecting weeks:', e.message);
             }
 
-            let activeDisciplineName = '';
-            // Click on the specified discipline tab from .env, or fall back to active
-            try {
-                const selectedDiscipline = process.env.DISCIPLINE;
-                let disciplineTab = null;
-                if (selectedDiscipline) {
-                    // Try to find the specified discipline tab
-                    disciplineTab = await page.$(`ul.ranking-event-tabs li a span.ranking-tab-desktop:has-text("${selectedDiscipline}")`);
+            // Parse DISCIPLINES array from .env
+            const disciplinesToScrape = JSON.parse(process.env.DISCIPLINES || '[]');
+            console.log('Disciplines to scrape:', disciplinesToScrape);
+
+            let allTableData = { headers: [], data: [] };
+
+            // Loop through each discipline in the array
+            for (const disciplineName of disciplinesToScrape) {
+                try {
+                    console.log(`Processing discipline: ${disciplineName}`);
+                    // Find the discipline tab
+                    const disciplineTab = await page.$(`ul.ranking-event-tabs li a span.ranking-tab-desktop:has-text("${disciplineName}")`);
                     if (disciplineTab) {
                         const link = await disciplineTab.$('xpath=ancestor::a');
                         if (link) {
                             await page.waitForTimeout(300 + Math.random() * 400);
                             await link.click();
-                            console.log('Clicked discipline tab:', selectedDiscipline);
-                            activeDisciplineName = selectedDiscipline;
+                            console.log('Clicked discipline tab:', disciplineName);
                             await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for table to load
+
+                            // Get discipline code
+                            const disciplineIndex = disciplines.indexOf(disciplineName);
+                            const disciplineCode = disciplineCodes[disciplineIndex] || '';
+
+                            // Extract table data for this discipline
+                            const tableData = await page.evaluate(({ disciplineCode, rankingIndex }) => {
+                                // Extract the selected week from the page
+                                let selectedWeek = 'Unknown';
+                                const weekSlots = document.querySelectorAll('.v-select__slot');
+                                for (let slot of weekSlots) {
+                                    if (slot.textContent.includes('Week')) {
+                                        const selection = slot.querySelector('.v-select__selection');
+                                        if (selection) {
+                                            selectedWeek = selection.textContent.trim();
+                                            break;
+                                        }
+                                    }
+                                }
+
+                                const table = document.querySelector('#table_id');
+                                if (!table) return null;
+
+                                const headers = [];
+                                const headerCells = table.querySelectorAll('thead tr th');
+                                headerCells.forEach(cell => {
+                                    headers.push(cell.textContent.trim());
+                                });
+                                const hasTournamentsColumn = headers.includes('TOURNAMENTS');
+
+                                // Create a new header array for processing that includes TOURNAMENTS
+                                const processingHeaders = [...headers];
+                                if (!hasTournamentsColumn) {
+                                    processingHeaders.splice(3, 0, 'TOURNAMENTS'); // Insert before POINTS
+                                }
+
+                                const rows = [];
+                                const bodyRows = table.querySelectorAll('tbody tr');
+                                bodyRows.forEach(row => {
+                                    const cells = row.querySelectorAll('td');
+                                    const rowData = {};
+                                    cells.forEach((cell, index) => {
+                                        const header = processingHeaders[index] || `col_${index}`;
+                                        if (header === 'RANK') {
+                                            // Special extraction for RANK column - break down into separate fields
+                                            const rankWrapper = cell.querySelector('.col-rank-wrapper');
+                                            if (rankWrapper) {
+                                                const rankValue = rankWrapper.querySelector('.rank-value')?.textContent.trim() || '';
+                                                const changeSpan = rankWrapper.querySelector('.ranking-change');
+                                                let rank_change = 0;
+                                                let change_value = 0;
+                                                if (changeSpan) {
+                                                    const style = changeSpan.getAttribute('style') || '';
+                                                    if (style.includes('color: green')) {
+                                                        rank_change = 1;
+                                                    } else if (style.includes('color: red')) {
+                                                        rank_change = -1;
+                                                    } else {
+                                                        rank_change = 0;
+                                                    }
+                                                    const changeText = changeSpan.textContent.trim();
+                                                    const match = changeText.match(/(\d+)/);
+                                                    if (match) {
+                                                        change_value = parseInt(match[1], 10);
+                                                    }
+                                                }
+                                                // Store as separate columns
+                                                rowData.rank = parseInt(rankValue, 10) || 0;
+                                                rowData.rank_change = rank_change;
+                                                rowData.change_value = change_value;
+                                            } else {
+                                                // Fallback to original text
+                                                rowData.rank = cell.textContent.trim();
+                                                rowData.rank_change = 0;
+                                                rowData.change_value = 0;
+                                            }
+                                        } else if (header === 'NAME') {
+                                            // Extract player 1 and player 2 names separately
+                                            const playerDiv = cell.querySelector('.player');
+                                            if (playerDiv) {
+                                                const playerSpans = playerDiv.querySelectorAll('span > a > span');
+
+                                                if (playerSpans.length === 1) {
+                                                    // Singles player
+                                                    const player1Span = playerSpans[0];
+                                                    const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
+                                                    const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
+                                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
+                                                    rowData.player2_name = ''; // No second player
+                                                } else if (playerSpans.length >= 2) {
+                                                    // Doubles players
+                                                    // Player 1
+                                                    const player1Span = playerSpans[0];
+                                                    const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
+                                                    const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
+                                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
+
+                                                    // Player 2
+                                                    const player2Span = playerSpans[1];
+                                                    const player2Name2 = player2Span.querySelector('.name-2')?.textContent.trim() || '';
+                                                    const player2Name1 = player2Span.querySelector('.name-1')?.textContent.trim() || '';
+                                                    rowData.player2_name = `${player2Name2} ${player2Name1}`.trim();
+                                                } else {
+                                                    // Fallback if structure is different
+                                                    rowData.player1_name = '';
+                                                    rowData.player2_name = '';
+                                                }
+                                            } else {
+                                                // Fallback to text content if selectors not found
+                                                const fullName = cell.textContent.trim();
+                                                const nameParts = fullName.split(' ');
+                                                if (nameParts.length >= 2) {
+                                                    rowData.player1_name = nameParts.slice(0, -1).join(' ');
+                                                    rowData.player2_name = nameParts[nameParts.length - 1];
+                                                } else {
+                                                    rowData.player1_name = fullName;
+                                                    rowData.player2_name = '';
+                                                }
+                                            }
+                                        } else if (header === 'NATION') {
+                                            // Extract nation from img title attribute
+                                            const img = cell.querySelector('img');
+                                            rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
+                                            rowData.nationality2 = '';
+                                        } else if (header === 'POINTS') {
+                                            if (hasTournamentsColumn) {
+                                                // Convert POINTS to number, removing commas
+                                                const pointsText = cell.textContent.trim().replace(/,/g, '');
+                                                rowData[header] = parseInt(pointsText, 10) || 0;
+                                            }
+                                        } else if (header === 'TOURNAMENTS') {
+                                            if (hasTournamentsColumn) {
+                                                // Convert TOURNAMENTS to number
+                                                const tournamentsText = cell.textContent.trim();
+                                                rowData[header] = parseInt(tournamentsText, 10) || 0;
+                                            } else {
+                                                // This cell is actually POINTS, and TOURNAMENTS should be 0
+                                                rowData['TOURNAMENTS'] = 0;
+                                                const pointsText = cell.textContent.trim().replace(/,/g, '');
+                                                rowData['POINTS'] = parseInt(pointsText, 10) || 0;
+                                            }
+                                        } else {
+                                            // Extract text content, removing any nested elements
+                                            rowData[header] = cell.textContent.trim();
+                                        }
+                                    });
+                                    // Extract week number and date separately
+                                    const weekMatch = selectedWeek.match(/^Week (\d+)/);
+                                    rowData.week = weekMatch ? parseInt(weekMatch[1], 10) : 0;
+                                    // Extract date part from selectedWeek, e.g., "Week 43 (2025-10-21)" -> "2025-10-21"
+                                    const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
+                                    rowData.week_date = dateMatch ? dateMatch[1] : '';
+                                    rowData.category = disciplineCode;
+                                    rowData.rank_category = rankingIndex;
+
+                                    const lowerCaseRowData = {};
+                                    for (const key in rowData) {
+                                        lowerCaseRowData[key.toLowerCase()] = rowData[key];
+                                    }
+                                    rows.push(lowerCaseRowData);
+                                });
+
+                                processingHeaders.push('category', 'rank_category');
+
+                                return {
+                                    headers: processingHeaders.map(h => h.toLowerCase()),
+                                    data: rows
+                                };
+                            }, { disciplineCode, rankingIndex: activeRankingIndex });
+
+                            if (tableData) {
+                                if (allTableData.headers.length === 0) {
+                                    allTableData.headers = tableData.headers;
+                                }
+                                allTableData.data.push(...tableData.data);
+                                console.log(`Extracted ${tableData.data.length} records for ${disciplineName}`);
+                            } else {
+                                console.log(`No table data found for ${disciplineName}`);
+                            }
+                        } else {
+                            console.log(`Link not found for discipline "${disciplineName}"`);
                         }
                     } else {
-                        console.log(`Specified discipline "${selectedDiscipline}" not found, falling back to active`);
+                        console.log(`Discipline tab "${disciplineName}" not found`);
                     }
+                } catch (e) {
+                    console.log(`Error processing discipline "${disciplineName}":`, e.message);
                 }
-                if (!disciplineTab) {
-                    // Fall back to active
-                    const activeDisciplineElement = await page.$('ul.ranking-event-tabs li.active a span.ranking-tab-desktop');
-                    if (activeDisciplineElement) {
-                        activeDisciplineName = (await activeDisciplineElement.textContent()).trim();
-                        console.log('Using active discipline tab:', activeDisciplineName);
-                        // Don't click if it's already active
-                    } else {
-                        console.log('No active discipline tab found');
-                    }
-                }
-            } catch (e) {
-                console.log('Error clicking discipline tab:', e.message);
             }
 
-            let activeDisciplineCode = '';
-            if (activeDisciplineName) {
-                const disciplineIndex = disciplines.indexOf(activeDisciplineName);
-                if (disciplineIndex !== -1) {
-                    activeDisciplineCode = disciplineCodes[disciplineIndex];
-                }
-            }
+            let activeDisciplineName = disciplinesToScrape.length > 0 ? disciplinesToScrape.join(', ') : '';
+            let activeDisciplineCode = disciplinesToScrape.length > 0 ? disciplinesToScrape[0] : ''; // For backward compatibility
 
             // Save rankings, weeks, and disciplines to JSON file based on environment settings
             const saveRanking = (process.env.SAVE_RANKING || 'true') === 'true';
@@ -549,176 +717,13 @@ async function scrape(url, options = {}) {
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
 
-            const tableData = await page.evaluate(({ disciplineCode, rankingIndex }) => {
-                // Extract the selected week from the page
-                let selectedWeek = 'Unknown';
-                const weekSlots = document.querySelectorAll('.v-select__slot');
-                for (let slot of weekSlots) {
-                    if (slot.textContent.includes('Week')) {
-                        const selection = slot.querySelector('.v-select__selection');
-                        if (selection) {
-                            selectedWeek = selection.textContent.trim();
-                            break;
-                        }
-                    }
-                }
-
-                const table = document.querySelector('#table_id');
-                if (!table) return null;
-
-                const headers = [];
-                const headerCells = table.querySelectorAll('thead tr th');
-                headerCells.forEach(cell => {
-                    headers.push(cell.textContent.trim());
-                });
-                const hasTournamentsColumn = headers.includes('TOURNAMENTS');
-
-                // Create a new header array for processing that includes TOURNAMENTS
-                const processingHeaders = [...headers];
-                if (!hasTournamentsColumn) {
-                    processingHeaders.splice(3, 0, 'TOURNAMENTS'); // Insert before POINTS
-                }
-
-                const rows = [];
-                const bodyRows = table.querySelectorAll('tbody tr');
-                bodyRows.forEach(row => {
-                    const cells = row.querySelectorAll('td');
-                    const rowData = {};
-                    cells.forEach((cell, index) => {
-                        const header = processingHeaders[index] || `col_${index}`;
-                        if (header === 'RANK') {
-                            // Special extraction for RANK column - break down into separate fields
-                            const rankWrapper = cell.querySelector('.col-rank-wrapper');
-                            if (rankWrapper) {
-                                const rankValue = rankWrapper.querySelector('.rank-value')?.textContent.trim() || '';
-                                const changeSpan = rankWrapper.querySelector('.ranking-change');
-                                let rank_change = 0;
-                                let change_value = 0;
-                                if (changeSpan) {
-                                    const style = changeSpan.getAttribute('style') || '';
-                                    if (style.includes('color: green')) {
-                                        rank_change = 1;
-                                    } else if (style.includes('color: red')) {
-                                        rank_change = -1;
-                                    } else {
-                                        rank_change = 0;
-                                    }
-                                    const changeText = changeSpan.textContent.trim();
-                                    const match = changeText.match(/(\d+)/);
-                                    if (match) {
-                                        change_value = parseInt(match[1], 10);
-                                    }
-                                }
-                                // Store as separate columns
-                                rowData.rank = parseInt(rankValue, 10) || 0;
-                                rowData.rank_change = rank_change;
-                                rowData.change_value = change_value;
-                            } else {
-                                // Fallback to original text
-                                rowData.rank = cell.textContent.trim();
-                                rowData.rank_change = 0;
-                                rowData.change_value = 0;
-                            }
-                        } else if (header === 'NAME') {
-                            // Extract player 1 and player 2 names separately
-                            const playerDiv = cell.querySelector('.player');
-                            if (playerDiv) {
-                                const playerSpans = playerDiv.querySelectorAll('span > a > span');
-
-                                if (playerSpans.length === 1) {
-                                    // Singles player
-                                    const player1Span = playerSpans[0];
-                                    const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
-                                    const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
-                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
-                                    rowData.player2_name = ''; // No second player
-                                } else if (playerSpans.length >= 2) {
-                                    // Doubles players
-                                    // Player 1
-                                    const player1Span = playerSpans[0];
-                                    const player1Name2 = player1Span.querySelector('.name-2')?.textContent.trim() || '';
-                                    const player1Name1 = player1Span.querySelector('.name-1')?.textContent.trim() || '';
-                                    rowData.player1_name = `${player1Name2} ${player1Name1}`.trim();
-
-                                    // Player 2
-                                    const player2Span = playerSpans[1];
-                                    const player2Name2 = player2Span.querySelector('.name-2')?.textContent.trim() || '';
-                                    const player2Name1 = player2Span.querySelector('.name-1')?.textContent.trim() || '';
-                                    rowData.player2_name = `${player2Name2} ${player2Name1}`.trim();
-                                } else {
-                                    // Fallback if structure is different
-                                    rowData.player1_name = '';
-                                    rowData.player2_name = '';
-                                }
-                            } else {
-                                // Fallback to text content if selectors not found
-                                const fullName = cell.textContent.trim();
-                                const nameParts = fullName.split(' ');
-                                if (nameParts.length >= 2) {
-                                    rowData.player1_name = nameParts.slice(0, -1).join(' ');
-                                    rowData.player2_name = nameParts[nameParts.length - 1];
-                                } else {
-                                    rowData.player1_name = fullName;
-                                    rowData.player2_name = '';
-                                }
-                            }
-                        } else if (header === 'NATION') {
-                            // Extract nation from img title attribute
-                            const img = cell.querySelector('img');
-                            rowData.nationality1 = img ? img.getAttribute('title') || '' : '';
-                            rowData.nationality2 = '';
-                        } else if (header === 'POINTS') {
-                            if (hasTournamentsColumn) {
-                                // Convert POINTS to number, removing commas
-                                const pointsText = cell.textContent.trim().replace(/,/g, '');
-                                rowData[header] = parseInt(pointsText, 10) || 0;
-                            }
-                        } else if (header === 'TOURNAMENTS') {
-                            if (hasTournamentsColumn) {
-                                // Convert TOURNAMENTS to number
-                                const tournamentsText = cell.textContent.trim();
-                                rowData[header] = parseInt(tournamentsText, 10) || 0;
-                            } else {
-                                // This cell is actually POINTS, and TOURNAMENTS should be 0
-                                rowData['TOURNAMENTS'] = 0;
-                                const pointsText = cell.textContent.trim().replace(/,/g, '');
-                                rowData['POINTS'] = parseInt(pointsText, 10) || 0;
-                            }
-                        } else {
-                            // Extract text content, removing any nested elements
-                            rowData[header] = cell.textContent.trim();
-                        }
-                    });
-                    // Extract week number and date separately
-                    const weekMatch = selectedWeek.match(/^Week (\d+)/);
-                    rowData.week = weekMatch ? parseInt(weekMatch[1], 10) : 0;
-                    // Extract date part from selectedWeek, e.g., "Week 43 (2025-10-21)" -> "2025-10-21"
-                    const dateMatch = selectedWeek.match(/\((\d{4}-\d{2}-\d{2})\)/);
-                    rowData.week_date = dateMatch ? dateMatch[1] : '';
-                    rowData.category = disciplineCode;
-                    rowData.rank_category = rankingIndex;
-
-                    const lowerCaseRowData = {};
-                    for (const key in rowData) {
-                        lowerCaseRowData[key.toLowerCase()] = rowData[key];
-                    }
-                    rows.push(lowerCaseRowData);
-                });
-
-                processingHeaders.push('category', 'rank_category');
-
-                return {
-                    headers: processingHeaders.map(h => h.toLowerCase()),
-                    data: rows
-                };
-            }, { disciplineCode: activeDisciplineCode, rankingIndex: activeRankingIndex });
-
-            if (tableData) {
+            if (allTableData.data.length > 0) {
                 const jsonPath = path.resolve(process.cwd(), 'ranking_data.json');
-                fs.writeFileSync(jsonPath, JSON.stringify(tableData, null, 2), 'utf8');
-                console.log('Saved ranking data to', jsonPath);
+                fs.writeFileSync(jsonPath, JSON.stringify(allTableData, null, 2), 'utf8');
+                console.log(`Saved combined ranking data for ${disciplinesToScrape.length} disciplines to`, jsonPath);
+                console.log(`Total records: ${allTableData.data.length}`);
             } else {
-                console.log('No table data found');
+                console.log('No table data found for any discipline');
             }
 
             await browser.close();
