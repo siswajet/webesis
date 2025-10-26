@@ -829,17 +829,18 @@ if (require.main === module) {
 
                         // Save to Supabase
                         try {
-                            console.log('Deleting existing records for week_date:', actualWeekDate);
-                            // Delete existing records first based on week_date
+                            console.log('Deleting existing records for week_date:', actualWeekDate, 'and rank_category:', actualRankCategory);
+                            // Delete existing records first based on week_date and rank_category
                             const { error: deleteError } = await supabase
                                 .from('bwf_rankings')
                                 .delete()
-                                .eq('week_date', actualWeekDate);
+                                .eq('week_date', actualWeekDate)
+                                .eq('rank_category', actualRankCategory);
 
                             if (deleteError) {
                                 console.error('Error deleting existing records:', deleteError);
                             } else {
-                                console.log('Deleted existing records for week_date:', actualWeekDate);
+                                console.log('Deleted existing records for week_date:', actualWeekDate, 'and rank_category:', actualRankCategory);
                             }
 
                             console.log('Saving data to bwf_rankings...');
