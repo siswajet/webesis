@@ -683,9 +683,9 @@ async function scrape(url, options = {}) {
                 console.log('Saved data to', dataPath);
             }
 
-            // Save week data to badminton_weeks.json
+            // Save week data to bwf_weeks.json
             if (weeks.length > 0) {
-                const weekDataPath = path.resolve(process.cwd(), 'badminton_weeks.json');
+                const weekDataPath = path.resolve(process.cwd(), 'bwf_weeks.json');
                 // Find the highest week number to mark as current
                 let maxWeekNumber = 0;
                 weeks.forEach(week => {
@@ -701,8 +701,9 @@ async function scrape(url, options = {}) {
                     const dateMatch = week.match(/\((\d{4}-\d{2}-\d{2})\)/);
                     const weekNumber = weekMatch ? parseInt(weekMatch[1], 10) : 0;
                     return {
-                        week: `Week ${weekNumber}`,
+                        week: weekNumber,
                         week_date: dateMatch ? dateMatch[1] : '',
+                        rank_category: activeRankingIndex,
                         is_current: weekNumber === maxWeekNumber
                     };
                 });
@@ -861,20 +862,20 @@ if (require.main === module) {
                                 console.log(`Successfully saved ${data ? data.length : 'unknown number of'} records to bwf_rankings`);
                             }
 
-                            // Save badminton_weeks data to Supabase
-                            const badmintonWeeksPath = path.resolve(process.cwd(), 'badminton_weeks.json');
-                            if (fs.existsSync(badmintonWeeksPath)) {
-                                const badmintonWeeksData = JSON.parse(fs.readFileSync(badmintonWeeksPath, 'utf8'));
-                                const { data: badmintonWeeksInsertData, error: badmintonWeeksError } = await supabase
-                                    .from('badminton_weeks')
-                                    .upsert(badmintonWeeksData, {
-                                        onConflict: 'week_date'
+                            // Save bwf_weeks data to Supabase
+                            const bwfWeeksPath = path.resolve(process.cwd(), 'bwf_weeks.json');
+                            if (fs.existsSync(bwfWeeksPath)) {
+                                const bwfWeeksData = JSON.parse(fs.readFileSync(bwfWeeksPath, 'utf8'));
+                                const { data: bwfWeeksInsertData, error: bwfWeeksError } = await supabase
+                                    .from('bwf_weeks')
+                                    .upsert(bwfWeeksData, {
+                                        onConflict: ['rank_category', 'week_date']
                                     });
 
-                                if (badmintonWeeksError) {
-                                    console.error('Error saving badminton_weeks data to Supabase:', badmintonWeeksError);
+                                if (bwfWeeksError) {
+                                    console.error('Error saving bwf_weeks data to Supabase:', bwfWeeksError);
                                 } else {
-                                    console.log(`Successfully saved ${badmintonWeeksInsertData ? badmintonWeeksInsertData.length : 'unknown number of'} badminton_weeks records to Supabase`);
+                                    console.log(`Successfully saved ${bwfWeeksInsertData ? bwfWeeksInsertData.length : 'unknown number of'} bwf_weeks records to Supabase`);
                                 }
                             }
 
