@@ -320,6 +320,34 @@ async function scrape(url, options = {}) {
                             console.log('Selected ranking:', selectedRanking);
                             activeRankingName = selectedRanking;
                             await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
+
+                            // Simulate selecting per page from .env after ranking selection
+                            const perPageValue = process.env.PERPAGE || '100';
+                            try {
+                                // Find the perpage select element
+                                const perPageSelect = await page.$('.select.perpage .v-select__slot');
+                                if (perPageSelect) {
+                                    await page.waitForTimeout(300 + Math.random() * 400);
+                                    await perPageSelect.click();
+                                    console.log('Clicked per page select dropdown');
+                                    await page.waitForTimeout(200 + Math.random() * 300);
+
+                                    // Wait for the listbox to appear and click the option from .env
+                                    const optionSelector = `[role="option"]:has-text("${perPageValue}")`;
+                                    const optionElement = await page.$(optionSelector);
+                                    if (optionElement) {
+                                        await optionElement.click();
+                                        console.log(`Selected ${perPageValue} per page`);
+                                        await page.waitForTimeout(500 + Math.random() * 500);
+                                    } else {
+                                        console.log(`${perPageValue} option not found in dropdown`);
+                                    }
+                                } else {
+                                    console.log('Per page select not found');
+                                }
+                            } catch (e) {
+                                console.log('Error selecting per page:', e.message);
+                            }
                         } else {
                             console.log(`Specified ranking "${selectedRanking}" not found in options. Available:`, rankings);
                             // Close the dropdown
@@ -434,6 +462,8 @@ async function scrape(url, options = {}) {
                             await link.click();
                             console.log('Clicked discipline tab:', disciplineName);
                             await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for table to load
+
+                            // Per page selection is now done after ranking selection, so this section is removed
 
                             // Get discipline code
                             const disciplineIndex = disciplines.indexOf(disciplineName);
@@ -681,31 +711,7 @@ async function scrape(url, options = {}) {
                 console.log('Saved week data to', weekDataPath);
             }
 
-            // Simulate selecting 100 per page (Vuetify v-select with perpage class)
-            try {
-                // Find the perpage select element
-                const perPageSelect = await page.$('.select.perpage .v-select__slot');
-                if (perPageSelect) {
-                    await page.waitForTimeout(300 + Math.random() * 400);
-                    await perPageSelect.click();
-                    console.log('Clicked per page select dropdown');
-                    await page.waitForTimeout(200 + Math.random() * 300);
-
-                    // Wait for the listbox to appear and click the 100 option
-                    const option100 = await page.$('[role="option"]:has-text("100")');
-                    if (option100) {
-                        await option100.click();
-                        console.log('Selected 100 per page');
-                        await page.waitForTimeout(500 + Math.random() * 500);
-                    } else {
-                        console.log('100 option not found in dropdown');
-                    }
-                } else {
-                    console.log('Per page select not found');
-                }
-            } catch (e) {
-                console.log('Error selecting per page:', e.message);
-            }
+            // Per page selection is now done after first discipline click, so this section is removed
 
             // final wait for dynamic content
             await page.waitForTimeout(2000 + Math.random() * 2000);
