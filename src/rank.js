@@ -428,6 +428,46 @@ async function scrape(url, options = {}) {
                     continue;
                 }
 
+                // Re-select the week to ensure consistency for this ranking
+                if (selectedWeek) {
+                    try {
+                        // Find and click the week dropdown
+                        const weekSelect = await page.$('.v-select__slot:has-text("Week"), .v-select__slot:has-text("2025")');
+                        if (weekSelect) {
+                            await page.waitForTimeout(300 + Math.random() * 400);
+                            await weekSelect.click();
+                            console.log('Re-clicking week select dropdown for ranking:', rankingName);
+                            await page.waitForTimeout(500 + Math.random() * 500);
+
+                            // Find and click the specific week option
+                            const weekOptions = await page.$$('[role="option"]');
+                            let selectedOption = null;
+                            for (const option of weekOptions) {
+                                const titleElement = await option.$('.v-list-item__title');
+                                if (titleElement) {
+                                    const text = await titleElement.textContent();
+                                    if (text && text.trim() === selectedWeek) {
+                                        selectedOption = option;
+                                        break;
+                                    }
+                                }
+                            }
+                            if (selectedOption) {
+                                await page.waitForTimeout(200 + Math.random() * 300);
+                                await selectedOption.click();
+                                console.log('Re-selected week:', selectedWeek, 'for ranking:', rankingName);
+                                await page.waitForTimeout(1000 + Math.random() * 1000); // Wait for page to load new content
+                            } else {
+                                console.log(`Week "${selectedWeek}" not found when re-selecting for ranking:`, rankingName);
+                            }
+                        } else {
+                            console.log('Week select not found when re-selecting for ranking:', rankingName);
+                        }
+                    } catch (e) {
+                        console.log('Error re-selecting week for ranking:', rankingName, e.message);
+                    }
+                }
+
                 // Simulate selecting per page from .env after ranking selection
                 const perPageValue = process.env.PERPAGE || '100';
                 try {
@@ -735,8 +775,24 @@ async function scrape(url, options = {}) {
 
             const html = await page.content();
 
-            // Save output
-            const outPath = path.resolve(process.cwd(), 'scraped.html');
+            // Determine activeRankingIndex for filename
+            let activeRankingIndex = 0;
+            try {
+                const daftarPath = path.resolve(process.cwd(), 'daftar.json');
+                if (fs.existsSync(daftarPath)) {
+                    const daftarData = JSON.parse(fs.readFileSync(daftarPath, 'utf8'));
+                    if (daftarData.ranking && rankingsToScrape.length > 0) {
+                        const currentRankingName = rankingsToScrape[0]; // Use first ranking from env
+                        activeRankingIndex = daftarData.ranking.indexOf(currentRankingName);
+                        if (activeRankingIndex === -1) activeRankingIndex = 0;
+                    }
+                }
+            } catch (e) {
+                // Ignore errors, use default
+            }
+
+            // Save output with activeRankingIndex suffix
+            const outPath = path.resolve(process.cwd(), `scraped_${activeRankingIndex}.html`);
             fs.writeFileSync(outPath, html, 'utf8');
             console.log('Saved page HTML to', outPath);
 
