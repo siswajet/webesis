@@ -1,9 +1,21 @@
 [
   {
+    "week": 45,
+    "week_date": "2025-11-04",
+    "rank_category": 0,
+    "is_current": true
+  },
+  {
+    "week": 44,
+    "week_date": "2025-10-28",
+    "rank_category": 0,
+    "is_current": false
+  },
+  {
     "week": 43,
     "week_date": "2025-10-21",
     "rank_category": 0,
-    "is_current": true
+    "is_current": false
   },
   {
     "week": 42,
@@ -78,22 +90,22 @@
     "is_current": false
   },
   {
-    "week": 30,
-    "week_date": "2025-07-22",
-    "rank_category": 0,
-    "is_current": false
+    "week": 45,
+    "week_date": "2025-11-04",
+    "rank_category": 1,
+    "is_current": true
   },
   {
-    "week": 29,
-    "week_date": "2025-07-15",
-    "rank_category": 0,
+    "week": 44,
+    "week_date": "2025-10-28",
+    "rank_category": 1,
     "is_current": false
   },
   {
     "week": 43,
     "week_date": "2025-10-21",
     "rank_category": 1,
-    "is_current": true
+    "is_current": false
   },
   {
     "week": 42,
@@ -164,18 +176,6 @@
   {
     "week": 31,
     "week_date": "2025-07-29",
-    "rank_category": 1,
-    "is_current": false
-  },
-  {
-    "week": 30,
-    "week_date": "2025-07-22",
-    "rank_category": 1,
-    "is_current": false
-  },
-  {
-    "week": 29,
-    "week_date": "2025-07-15",
     "rank_category": 1,
     "is_current": false
   }

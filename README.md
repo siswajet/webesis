@@ -26,6 +26,12 @@ cd C:\WORKSPACE\scraper\crawl\webe
 node src/rank.js
 ```
 
+== =================== powershell ============================================
+cd C:\WORKSPACE\scraper\crawl\webe
+node src/rank.js
+== =================== ========== ============================================
+
+
 Options and environment variables:
 
 - `TARGET_URL` (in .env): URL to scrape (required).
