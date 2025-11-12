@@ -1,9 +1,15 @@
 [
   {
+    "week": 46,
+    "week_date": "2025-11-11",
+    "rank_category": 0,
+    "is_current": true
+  },
+  {
     "week": 45,
     "week_date": "2025-11-04",
     "rank_category": 0,
-    "is_current": true
+    "is_current": false
   },
   {
     "week": 44,
@@ -84,16 +90,16 @@
     "is_current": false
   },
   {
-    "week": 31,
-    "week_date": "2025-07-29",
-    "rank_category": 0,
-    "is_current": false
+    "week": 46,
+    "week_date": "2025-11-11",
+    "rank_category": 1,
+    "is_current": true
   },
   {
     "week": 45,
     "week_date": "2025-11-04",
     "rank_category": 1,
-    "is_current": true
+    "is_current": false
   },
   {
     "week": 44,
@@ -170,12 +176,6 @@
   {
     "week": 32,
     "week_date": "2025-08-05",
-    "rank_category": 1,
-    "is_current": false
-  },
-  {
-    "week": 31,
-    "week_date": "2025-07-29",
     "rank_category": 1,
     "is_current": false
   }

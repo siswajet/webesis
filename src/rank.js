@@ -468,29 +468,83 @@ async function scrape(url, options = {}) {
                     }
                 }
 
-                // Simulate selecting per page from .env after ranking selection
+                // Select per page value from .env after ranking selection - ensure 100 rows
                 const perPageValue = process.env.PERPAGE || '100';
+                console.log(`Setting per page to: ${perPageValue}`);
                 try {
-                    // Find the perpage select element
-                    const perPageSelect = await page.$('.select.perpage .v-select__slot');
+                    // Try multiple selectors to find the per page dropdown
+                    let perPageSelect = await page.$('.select.perpage .v-select__slot') ||
+                        await page.$('.v-select.perpage .v-select__slot') ||
+                        await page.$('[data-testid="per-page-select"] .v-select__slot') ||
+                        await page.$('.perpage-select .v-select__slot');
+
+                    if (!perPageSelect) {
+                        // Alternative approach: look for any select with 100 option
+                        const allSelects = await page.$$('.v-select__slot');
+                        for (const select of allSelects) {
+                            const text = await select.textContent();
+                            if (text && (text.includes('100') || text.includes('per page') || text.includes('rows'))) {
+                                perPageSelect = select;
+                                break;
+                            }
+                        }
+                    }
+
                     if (perPageSelect) {
-                        await page.waitForTimeout(300 + Math.random() * 400);
+                        await page.waitForTimeout(500 + Math.random() * 500);
                         await perPageSelect.click();
                         console.log('Clicked per page select dropdown');
-                        await page.waitForTimeout(200 + Math.random() * 300);
+                        await page.waitForTimeout(500 + Math.random() * 500);
 
                         // Wait for the listbox to appear and click the option from .env
+                        await page.waitForSelector('[role="option"]', { timeout: 5000 }).catch(() => { });
+
                         const optionSelector = `[role="option"]:has-text("${perPageValue}")`;
                         const optionElement = await page.$(optionSelector);
                         if (optionElement) {
+                            await page.waitForTimeout(200 + Math.random() * 300);
                             await optionElement.click();
                             console.log(`Selected ${perPageValue} per page`);
-                            await page.waitForTimeout(500 + Math.random() * 500);
+                            await page.waitForTimeout(1000 + Math.random() * 1000); // Wait longer for data to load
                         } else {
-                            console.log(`${perPageValue} option not found in dropdown`);
+                            // Try to find by text content containing the number
+                            const options = await page.$$('[role="option"]');
+                            for (const option of options) {
+                                const text = await option.textContent();
+                                if (text && text.trim() === perPageValue) {
+                                    await option.click();
+                                    console.log(`Selected ${perPageValue} per page (alternative method)`);
+                                    await page.waitForTimeout(1000 + Math.random() * 1000);
+                                    break;
+                                }
+                            }
                         }
                     } else {
-                        console.log('Per page select not found');
+                        console.log('Per page select not found, trying alternative approach...');
+                        // Fallback: look for any select dropdown and try to set it
+                        const allSelects = await page.$$('.v-select');
+                        for (const select of allSelects) {
+                            try {
+                                const slot = await select.$('.v-select__slot');
+                                if (slot) {
+                                    await slot.click();
+                                    await page.waitForTimeout(500);
+                                    const options = await page.$$('[role="option"]');
+                                    for (const option of options) {
+                                        const text = await option.textContent();
+                                        if (text && text.trim() === perPageValue) {
+                                            await option.click();
+                                            console.log(`Selected ${perPageValue} per page (fallback method)`);
+                                            await page.waitForTimeout(1000 + Math.random() * 1000);
+                                            break;
+                                        }
+                                    }
+                                    break; // Only try first valid select
+                                }
+                            } catch (e) {
+                                continue; // Try next select
+                            }
+                        }
                     }
                 } catch (e) {
                     console.log('Error selecting per page:', e.message);
